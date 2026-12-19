@@ -58,51 +58,83 @@
   --tf-color-info: #0284c7;
   --tf-color-info-surface: #f0f9ff;
 
-  // Kanban column accents
-  --tf-status-todo: #94a3b8;
-  --tf-status-in-progress: #3b82f6;
-  --tf-status-in-review: #f59e0b;
-  --tf-status-done: #10b981;
+  // Task status colours: Kanban column accents and every dashboard chart.
+  // A colour-blind-safe set (validated per theme, adjacent in board order), so a
+  // status keeps one colour everywhere. Charts always print the numbers beside them.
+  --tf-status-todo: #ee7fac;
+  --tf-status-in-progress: #257de0;
+  --tf-status-in-review: #f2a600;
+  --tf-status-done: #00b894;
+
+  // Chart scaffolding
+  --tf-chart-track: #eef1f6;
+  --tf-chart-bar: var(--tf-color-primary);
 }
 
+// The dark theme: neutral charcoal surfaces, quiet borders, one calm accent.
+// Selected via <html data-theme="dark"> (ThemeService / theme-init.js); falls back
+// to the OS setting if scripts have not run yet.
 @mixin dark-tokens {
+  color-scheme: dark;
+
   --tf-shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
-  --tf-shadow-sm: 0 1px 3px rgb(0 0 0 / 40%);
+  --tf-shadow-sm: 0 1px 3px rgb(0 0 0 / 35%);
   --tf-shadow-md: 0 6px 16px rgb(0 0 0 / 40%);
-  --tf-shadow-lg: 0 20px 48px rgb(0 0 0 / 55%);
+  --tf-shadow-lg: 0 16px 40px rgb(0 0 0 / 50%);
 
-  --tf-color-bg: #0b0f19;
-  --tf-color-surface: #121826;
-  --tf-color-surface-2: #182033;
-  --tf-color-surface-hover: #1c2539;
-  --tf-color-border: #232d42;
-  --tf-color-border-strong: #33405b;
-  --tf-color-text: #e5e9f2;
-  --tf-color-text-muted: #94a0b8;
-  --tf-color-text-subtle: #66728a;
+  --tf-color-bg: #0e1116;
+  --tf-color-surface: #161a21;
+  --tf-color-surface-2: #1c2129;
+  --tf-color-surface-hover: #21262f;
+  --tf-color-border: #2a303a;
+  --tf-color-border-strong: #3a414d;
+  --tf-color-text: #e6e9ef;
+  --tf-color-text-muted: #9aa3b2;
+  --tf-color-text-subtle: #6f7887;
 
-  --tf-color-primary: #818cf8;
-  --tf-color-primary-hover: #a5b4fc;
-  --tf-color-primary-soft: rgb(99 102 241 / 16%);
-  --tf-color-primary-soft-text: #c7d2fe;
-  --tf-color-on-primary: #0b0f19;
-  --tf-color-focus: #818cf8;
+  --tf-color-primary: #8188f2;
+  --tf-color-primary-hover: #9aa0f5;
+  --tf-color-primary-soft: rgb(129 136 242 / 14%);
+  --tf-color-primary-soft-text: #c3c7fa;
+  --tf-color-on-primary: #0e1116;
+  --tf-color-focus: #8188f2;
 
-  --tf-color-danger: #f87171;
-  --tf-color-danger-hover: #fca5a5;
-  --tf-color-danger-surface: rgb(248 113 113 / 12%);
-  --tf-color-warning: #fbbf24;
-  --tf-color-warning-surface: rgb(251 191 36 / 12%);
-  --tf-color-success: #34d399;
-  --tf-color-success-surface: rgb(52 211 153 / 12%);
-  --tf-color-info: #38bdf8;
-  --tf-color-info-surface: rgb(56 189 248 / 12%);
+  --tf-color-danger: #f47174;
+  --tf-color-danger-hover: #f8999b;
+  --tf-color-danger-surface: rgb(244 113 116 / 12%);
+  --tf-color-warning: #e3b341;
+  --tf-color-warning-surface: rgb(227 179 65 / 12%);
+  --tf-color-success: #3fb68b;
+  --tf-color-success-surface: rgb(63 182 139 / 12%);
+  --tf-color-info: #58a6ff;
+  --tf-color-info-surface: rgb(88 166 255 / 12%);
+
+  --tf-status-todo: #e24d8b;
+  --tf-status-in-progress: #338ced;
+  --tf-status-in-review: #d28e05;
+  --tf-status-done: #00a888;
+
+  --tf-chart-track: #232831;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  @include dark-tokens;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     @include dark-tokens;
   }
+}
+
+// Theme switch cross-fade (View Transitions API, see ThemeService).
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
 }
 
 // =============================================================================

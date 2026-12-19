@@ -7,34 +7,9 @@
 .auth__brand {
   position: relative;
   overflow: hidden;
-  background: var(--tf-gradient-brand);
+  // Calm, solid brand panel: a deep indigo with only a gentle tonal shift.
+  background: linear-gradient(165deg, #312e81 0%, #1e1b4b 100%);
   color: #fff;
-
-  // Soft decorative glow.
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(60px);
-    opacity: 0.45;
-  }
-
-  &::before {
-    top: -10%;
-    right: -10%;
-    width: 22rem;
-    height: 22rem;
-    background: #a78bfa;
-  }
-
-  &::after {
-    bottom: -15%;
-    left: -10%;
-    width: 26rem;
-    height: 26rem;
-    background: #f472b6;
-  }
 }
 
 .auth__brand-inner {

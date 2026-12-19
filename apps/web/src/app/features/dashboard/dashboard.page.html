@@ -1,0 +1,295 @@
+<header class="tf-page-header hero">
+  <div>
+    <p class="hero__date">{{ today }}</p>
+    <h1 class="hero__title">{{ greeting() }}</h1>
+    <p class="tf-page-subtitle">
+      Everything across your workspaces, in one place.
+    </p>
+  </div>
+  <button
+    type="button"
+    class="refresh"
+    [disabled]="loading()"
+    (click)="load()"
+    aria-label="Refresh dashboard"
+  >
+    <tf-icon name="activity" />
+    {{ loading() ? 'Refreshing…' : 'Refresh' }}
+  </button>
+</header>
+
+@if (loading() && !data()) {
+  <div class="kpis" aria-busy="true">
+    @for (i of [1, 2, 3, 4, 5]; track i) {
+      <div class="tf-skeleton kpi-skeleton"></div>
+    }
+  </div>
+  <div class="grid">
+    <div class="tf-skeleton panel-skeleton"></div>
+    <div class="tf-skeleton panel-skeleton"></div>
+  </div>
+} @else if (error(); as message) {
+  <p class="tf-alert tf-alert--danger" role="alert">{{ message }}</p>
+} @else if (data(); as d) {
+  @if (d.totals.workspaces === 0) {
+    <section class="empty tf-card">
+      <div class="empty__icon"><tf-icon name="sparkles" [size]="28" /></div>
+      <h2>Your dashboard is waiting</h2>
+      <p class="tf-muted">
+        Create a workspace and a project, add a few tasks, and your progress
+        shows up here.
+      </p>
+      <a class="empty__cta" routerLink="/workspaces">
+        Go to workspaces
+        <tf-icon name="chevron-right" />
+      </a>
+    </section>
+  } @else {
+    <!-- Headline numbers -->
+    <ul class="kpis">
+      @for (kpi of kpis(); track kpi.label) {
+        <li class="kpi tf-card">
+          <span class="kpi__icon"
+            ><tf-icon [name]="kpi.icon" [size]="18"
+          /></span>
+          <span class="kpi__label">{{ kpi.label }}</span>
+          <span class="kpi__value">{{ kpi.value }}</span>
+          <span class="kpi__hint">{{ kpi.hint }}</span>
+        </li>
+      }
+    </ul>
+
+    <div class="grid">
+      <div class="grid__main">
+        <!-- Status breakdown -->
+        <section class="panel tf-card" aria-labelledby="status-title">
+          <header class="panel__head">
+            <h2 id="status-title">Tasks by status</h2>
+            <span class="panel__meta">{{ d.totals.tasks }} tasks</span>
+          </header>
+          <tf-status-breakdown [counts]="d.tasksByStatus" />
+        </section>
+        <!-- Trend -->
+        <section class="panel tf-card" aria-labelledby="trend-title">
+          <header class="panel__head">
+            <h2 id="trend-title">Completed, last 14 days</h2>
+            <span class="panel__meta">{{ completedInTrend() }} done</span>
+          </header>
+          <tf-trend-chart [points]="d.completedTrend" />
+        </section>
+        <!-- Projects -->
+        <section class="panel tf-card" aria-labelledby="projects-title">
+          <header class="panel__head">
+            <h2 id="projects-title">Projects</h2>
+            <span class="panel__meta">busiest first</span>
+          </header>
+          @if (d.projects.length === 0) {
+            <p class="tf-muted panel__empty">No projects yet.</p>
+          } @else {
+            <ul class="list">
+              @for (project of d.projects; track project.id) {
+                <li>
+                  <a
+                    class="project"
+                    [routerLink]="[
+                      '/workspaces',
+                      project.workspaceId,
+                      'projects',
+                      project.id,
+                    ]"
+                  >
+                    <span
+                      class="project__tile"
+                      [style.background]="colorFor(project.name)"
+                      aria-hidden="true"
+                    >
+                      {{ project.key.slice(0, 2) }}
+                    </span>
+                    <span class="project__body">
+                      <span class="project__name">{{ project.name }}</span>
+                      <span class="project__meta">
+                        {{ project.workspaceName }} ·
+                        {{ project.completedTasks }}/{{ project.totalTasks }}
+                        done
+                      </span>
+                    </span>
+                    <span class="progress" aria-hidden="true">
+                      <span
+                        class="progress__bar"
+                        [style.width.%]="
+                          completionPercent(
+                            project.completedTasks,
+                            project.totalTasks
+                          )
+                        "
+                      ></span>
+                    </span>
+                    <span class="project__percent">
+                      {{
+                        completionPercent(
+                          project.completedTasks,
+                          project.totalTasks
+                        )
+                      }}%
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      </div>
+      <div class="grid__side">
+        <!-- My tasks -->
+        <section class="panel tf-card" aria-labelledby="mine-title">
+          <header class="panel__head">
+            <h2 id="mine-title">Your open tasks</h2>
+            <span class="panel__meta">{{ d.totals.assignedToMe }}</span>
+          </header>
+          @if (d.myTasks.length === 0) {
+            <p class="tf-muted panel__empty">
+              <tf-icon name="check-circle" /> Nothing assigned to you. Nice.
+            </p>
+          } @else {
+            <ul class="list">
+              @for (task of d.myTasks; track task.id) {
+                <li>
+                  <a
+                    class="task"
+                    [routerLink]="[
+                      '/workspaces',
+                      task.workspaceId,
+                      'projects',
+                      task.projectId,
+                    ]"
+                  >
+                    <span
+                      class="task__status"
+                      [style.background]="statusColors[task.status]"
+                      [attr.title]="statusLabels[task.status]"
+                    ></span>
+                    <span class="task__body">
+                      <span class="task__title">{{ task.title }}</span>
+                      <span class="task__meta">
+                        <span class="task__key">{{ task.key }}</span>
+                        · {{ statusLabels[task.status] }} ·
+                        {{ task.projectName }}
+                      </span>
+                    </span>
+                    <span
+                      [class]="
+                        'priority priority--' + task.priority.toLowerCase()
+                      "
+                    >
+                      {{ priorityLabels[task.priority] }}
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+        <!-- Priority -->
+        <section class="panel tf-card" aria-labelledby="priority-title">
+          <header class="panel__head">
+            <h2 id="priority-title">Open by priority</h2>
+            <span class="panel__meta">{{ d.totals.openTasks }} open</span>
+          </header>
+          <tf-priority-bars [counts]="d.openTasksByPriority" />
+        </section>
+        <!-- Activity -->
+        <section class="panel tf-card" aria-labelledby="activity-title">
+          <header class="panel__head">
+            <h2 id="activity-title">Recent activity</h2>
+          </header>
+          @if (d.recentActivity.length === 0) {
+            <p class="tf-muted panel__empty">Nothing has happened yet.</p>
+          } @else {
+            <ol class="feed">
+              @for (item of d.recentActivity; track item.id) {
+                <li class="feed__item">
+                  <tf-avatar
+                    [name]="item.actor?.name ?? 'Someone'"
+                    [size]="26"
+                  />
+                  <span class="feed__text">
+                    <span>
+                      <strong>{{ item.actor?.name ?? 'Someone' }}</strong>
+                      {{ describe(item) }}
+                    </span>
+                    <span class="feed__meta">
+                      <a
+                        [routerLink]="[
+                          '/workspaces',
+                          item.workspaceId,
+                          'projects',
+                          item.projectId,
+                        ]"
+                        >{{ item.projectName }}</a
+                      >
+                      ·
+                      <time [attr.datetime]="item.createdAt">{{
+                        relativeTime(item.createdAt)
+                      }}</time>
+                    </span>
+                  </span>
+                </li>
+              }
+            </ol>
+          }
+        </section>
+      </div>
+    </div>
+
+    <!-- Workspaces -->
+    <section class="workspaces" aria-labelledby="ws-title">
+      <header class="panel__head">
+        <h2 id="ws-title">Workspaces</h2>
+        <a routerLink="/workspaces" class="panel__link">
+          Manage <tf-icon name="chevron-right" [size]="14" />
+        </a>
+      </header>
+      <ul class="ws-grid">
+        @for (ws of d.workspaces; track ws.id) {
+          <li>
+            <a class="ws tf-card" [routerLink]="['/workspaces', ws.id]">
+              <span class="ws__head">
+                <span
+                  class="ws__tile"
+                  [style.background]="colorFor(ws.name)"
+                  aria-hidden="true"
+                  >{{ ws.name.charAt(0).toUpperCase() }}</span
+                >
+                <span class="ws__name">{{ ws.name }}</span>
+                <tf-role-badge [role]="ws.role" />
+              </span>
+              <tf-status-breakdown
+                [counts]="ws.tasksByStatus"
+                [compact]="true"
+              />
+              <span class="ws__stats">
+                <span
+                  ><tf-icon name="users" [size]="14" />
+                  {{ ws.memberCount }}</span
+                >
+                <span
+                  ><tf-icon name="folder" [size]="14" />
+                  {{ ws.projectCount }}</span
+                >
+                <span
+                  ><tf-icon name="kanban" [size]="14" />
+                  {{
+                    ws.tasksByStatus.TODO +
+                      ws.tasksByStatus.IN_PROGRESS +
+                      ws.tasksByStatus.IN_REVIEW
+                  }}
+                  open</span
+                >
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+}

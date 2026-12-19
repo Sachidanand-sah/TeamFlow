@@ -9,7 +9,18 @@
       name="description"
       content="TeamFlow — plan, track and ship work together."
     />
-    <meta name="theme-color" content="#4f46e5" />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: light)"
+      content="#f6f7fb"
+    />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: dark)"
+      content="#0e1116"
+    />
+    <!-- Blocking on purpose: sets data-theme before first paint (no white flash). -->
+    <script src="theme-init.js"></script>
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

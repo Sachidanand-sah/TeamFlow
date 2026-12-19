@@ -28,6 +28,14 @@ export const appRoutes: Route[] = [
       {
         path: '',
         pathMatch: 'full',
+        title: 'Dashboard · TeamFlow',
+        loadComponent: () =>
+          import('./features/dashboard/dashboard.page').then(
+            (m) => m.DashboardPage,
+          ),
+      },
+      {
+        path: 'workspaces',
         title: 'Workspaces · TeamFlow',
         loadComponent: () =>
           import('./features/workspaces/workspace-list/workspace-list.page').then(

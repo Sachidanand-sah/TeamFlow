@@ -1,0 +1,439 @@
+// ---------------------------------------------------------------------------
+// Header
+// ---------------------------------------------------------------------------
+.hero__date {
+  margin: 0 0 0.25rem;
+  color: var(--tf-color-text-subtle);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hero__title {
+  font-size: 1.625rem;
+}
+
+.refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--tf-color-border-strong);
+  border-radius: var(--tf-radius);
+  background: var(--tf-color-surface);
+  color: var(--tf-color-text-muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--tf-color-primary);
+    color: var(--tf-color-text);
+  }
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// KPI tiles
+// ---------------------------------------------------------------------------
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 1rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.kpi-skeleton {
+  height: 7.5rem;
+}
+
+.kpi {
+  display: grid;
+  gap: 0.125rem;
+  padding: 1rem 1.125rem;
+}
+
+.kpi__icon {
+  display: grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  margin-bottom: 0.625rem;
+  border: 1px solid var(--tf-color-border);
+  border-radius: var(--tf-radius-sm);
+  background: var(--tf-color-surface-2);
+  color: var(--tf-color-text-muted);
+}
+
+.kpi__label {
+  color: var(--tf-color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.kpi__value {
+  font-size: 1.625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi__hint {
+  color: var(--tf-color-text-subtle);
+  font-size: 0.75rem;
+}
+
+// ---------------------------------------------------------------------------
+// Panels grid
+// ---------------------------------------------------------------------------
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+// Each column stacks its own cards, so a short card never leaves a gap beside a tall one.
+.grid__main,
+.grid__side {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.panel-skeleton {
+  height: 14rem;
+}
+
+.panel {
+  padding: 1.25rem 1.375rem 1.375rem;
+}
+
+.panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.125rem;
+
+  h2 {
+    font-size: 0.9375rem;
+  }
+}
+
+.panel__meta {
+  color: var(--tf-color-text-subtle);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.panel__empty {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 -0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+// Shared row look for tasks and projects.
+%row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  border-radius: var(--tf-radius);
+  color: var(--tf-color-text);
+  text-decoration: none;
+  transition: background-color 120ms ease;
+
+  &:hover {
+    background: var(--tf-color-surface-hover);
+    text-decoration: none;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// My tasks
+// ---------------------------------------------------------------------------
+.task {
+  @extend %row;
+}
+
+.task__status {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.task__body,
+.project__body {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.task__title,
+.project__name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task__meta,
+.project__meta {
+  overflow: hidden;
+  color: var(--tf-color-text-muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task__key {
+  font-family: var(--tf-font-mono);
+}
+
+.priority {
+  flex-shrink: 0;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+
+  &--low {
+    background: var(--tf-color-surface-2);
+    color: var(--tf-color-text-muted);
+  }
+  &--medium {
+    background: var(--tf-color-info-surface);
+    color: var(--tf-color-info);
+  }
+  &--high {
+    background: var(--tf-color-warning-surface);
+    color: var(--tf-color-warning);
+  }
+  &--urgent {
+    background: var(--tf-color-danger-surface);
+    color: var(--tf-color-danger);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Projects
+// ---------------------------------------------------------------------------
+.project {
+  @extend %row;
+}
+
+.project__tile {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--tf-radius);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 12%);
+}
+
+.progress {
+  width: 30%;
+  max-width: 12rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background: var(--tf-chart-track);
+  overflow: hidden;
+}
+
+.progress__bar {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--tf-status-done);
+  transition: width 400ms ease;
+}
+
+.project__percent {
+  width: 2.5rem;
+  flex-shrink: 0;
+  color: var(--tf-color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .progress {
+    display: none;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Activity
+// ---------------------------------------------------------------------------
+.feed {
+  display: grid;
+  gap: 0.875rem;
+  max-height: 22rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.feed__item {
+  display: flex;
+  gap: 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.feed__text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.feed__meta {
+  color: var(--tf-color-text-subtle);
+  font-size: 0.75rem;
+}
+
+// ---------------------------------------------------------------------------
+// Workspaces
+// ---------------------------------------------------------------------------
+.workspaces {
+  margin-top: 2rem;
+}
+
+.ws-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ws {
+  display: grid;
+  gap: 1rem;
+  padding: 1.125rem;
+  color: var(--tf-color-text);
+  text-decoration: none;
+  transition: border-color 150ms ease;
+
+  &:hover {
+    border-color: var(--tf-color-border-strong);
+    text-decoration: none;
+  }
+}
+
+.ws__head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.ws__tile {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--tf-radius-sm);
+  color: #fff;
+  font-weight: 700;
+}
+
+.ws__name {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws__stats {
+  display: flex;
+  gap: 1rem;
+  color: var(--tf-color-text-muted);
+  font-size: 0.75rem;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Empty state
+// ---------------------------------------------------------------------------
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+
+  p {
+    max-width: 28rem;
+    margin: 0;
+  }
+}
+
+.empty__icon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-bottom: 0.5rem;
+  border-radius: 50%;
+  background: var(--tf-color-primary-soft);
+  color: var(--tf-color-primary);
+}
+
+.empty__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+  font-weight: 600;
+}

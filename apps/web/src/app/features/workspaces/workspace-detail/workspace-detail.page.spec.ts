@@ -182,6 +182,6 @@ describe('WorkspaceDetailPage', () => {
     deleteButton?.click();
 
     expect(api.delete).toHaveBeenCalledWith('ws-1');
-    expect(navigate).toHaveBeenCalledWith('/');
+    expect(navigate).toHaveBeenCalledWith('/workspaces');
   });
 });
