@@ -4,9 +4,15 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import {
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { AvatarComponent, ButtonComponent, IconComponent } from '@teamflow/ui';
 import { AuthService } from '../auth/auth.service';
+import { ThemeToggle } from '../theme/theme-toggle';
 import { BrandLogo } from './brand-logo';
 
 /** Frame for every signed-in page: top bar + routed content. */
@@ -15,10 +21,12 @@ import { BrandLogo } from './brand-logo';
   imports: [
     RouterOutlet,
     RouterLink,
+    RouterLinkActive,
     ButtonComponent,
     AvatarComponent,
     IconComponent,
     BrandLogo,
+    ThemeToggle,
   ],
   template: `
     <header class="topbar">
@@ -28,11 +36,28 @@ import { BrandLogo } from './brand-logo';
         </a>
 
         <nav class="topbar__nav" aria-label="Main">
-          <a routerLink="/" class="topbar__link">
+          <a
+            routerLink="/"
+            class="topbar__link"
+            routerLinkActive="topbar__link--active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page"
+          >
+            <tf-icon name="dashboard" />
+            Dashboard
+          </a>
+          <a
+            routerLink="/workspaces"
+            class="topbar__link"
+            routerLinkActive="topbar__link--active"
+            ariaCurrentWhenActive="page"
+          >
             <tf-icon name="folder" />
             Workspaces
           </a>
         </nav>
+
+        <tf-theme-toggle />
 
         @if (auth.user(); as user) {
           <div class="topbar__user">
@@ -48,7 +73,7 @@ import { BrandLogo } from './brand-logo';
               (click)="logout()"
             >
               <tf-icon name="log-out" />
-              Sign out
+              <span class="topbar__signout">Sign out</span>
             </tf-button>
           </div>
         }
@@ -100,6 +125,10 @@ import { BrandLogo } from './brand-logo';
       color: var(--tf-color-text);
       text-decoration: none;
     }
+    .topbar__link--active {
+      background: var(--tf-color-primary-soft);
+      color: var(--tf-color-primary-soft-text);
+    }
     .topbar__user {
       display: flex;
       align-items: center;
@@ -120,8 +149,28 @@ import { BrandLogo } from './brand-logo';
     }
     @media (max-width: 640px) {
       .topbar__who,
-      .topbar__nav {
+      .topbar__user tf-avatar {
         display: none;
+      }
+      /* Icon-only on phones; the text stays for screen readers. */
+      .topbar__signout {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .topbar__inner {
+        padding: 0 1rem;
+      }
+      .topbar__inner {
+        gap: 0.75rem;
+      }
+      .topbar__link {
+        padding: 0.375rem 0.5rem;
+        font-size: 0;
+        gap: 0;
       }
       .topbar__user {
         margin-left: auto;

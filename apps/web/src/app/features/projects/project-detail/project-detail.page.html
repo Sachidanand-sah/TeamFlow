@@ -1,5 +1,5 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
-  <a routerLink="/">Workspaces</a>
+  <a routerLink="/workspaces">Workspaces</a>
   <tf-icon name="chevron-right" [size]="14" />
   <a [routerLink]="['/workspaces', workspaceId()]">
     {{ workspace()?.name ?? 'Workspace' }}

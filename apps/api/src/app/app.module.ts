@@ -8,6 +8,7 @@ import { ActivityModule } from '../modules/activity/activity.module';
 import { AttachmentsModule } from '../modules/attachments/attachments.module';
 import { AuthModule } from '../modules/auth/auth.module';
 import { CommentsModule } from '../modules/comments/comments.module';
+import { DashboardModule } from '../modules/dashboard/dashboard.module';
 import { ProjectsModule } from '../modules/projects/projects.module';
 import { RealtimeModule } from '../modules/realtime/realtime.module';
 import { TasksModule } from '../modules/tasks/tasks.module';
@@ -38,6 +39,7 @@ import { HealthController } from './health.controller';
     ProjectsModule,
     TasksModule,
     ActivityModule,
+    DashboardModule,
     CommentsModule,
     RealtimeModule,
     StorageModule,

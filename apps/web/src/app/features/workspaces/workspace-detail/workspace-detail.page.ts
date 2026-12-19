@@ -196,7 +196,7 @@ export class WorkspaceDetailPage implements OnInit {
     }
     this.run(
       this.api.removeMember(this.workspaceId(), userId),
-      () => void this.router.navigateByUrl('/'),
+      () => void this.router.navigateByUrl('/workspaces'),
     );
   }
 
@@ -209,7 +209,7 @@ export class WorkspaceDetailPage implements OnInit {
     }
     this.run(
       this.api.delete(this.workspaceId()),
-      () => void this.router.navigateByUrl('/'),
+      () => void this.router.navigateByUrl('/workspaces'),
     );
   }
 

@@ -4,15 +4,8 @@ import {
   computed,
   input,
 } from '@angular/core';
-import { TaskDto, TaskPriority } from '@teamflow/shared';
+import { TASK_PRIORITY_LABELS, TaskDto } from '@teamflow/shared';
 import { AvatarComponent, IconComponent } from '@teamflow/ui';
-
-const PRIORITY_LABELS: Record<TaskPriority, string> = {
-  LOW: 'Low',
-  MEDIUM: 'Medium',
-  HIGH: 'High',
-  URGENT: 'Urgent',
-};
 
 /** Dumb: one card on the board. */
 @Component({
@@ -104,6 +97,6 @@ export class TaskCard {
     this.task().priority.toLowerCase(),
   );
   protected readonly priorityLabel = computed(
-    () => PRIORITY_LABELS[this.task().priority],
+    () => TASK_PRIORITY_LABELS[this.task().priority],
   );
 }
