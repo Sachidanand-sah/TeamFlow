@@ -37,9 +37,9 @@ engineer: code quality, architecture and security matter more than speed.
 - Database: PostgreSQL with Prisma (migrations only, never edit tables by hand)
 - Cache and queues: Redis + BullMQ
 - Real-time: NestJS WebSocket gateway (Socket.IO)
-- File storage: S3-compatible (MinIO locally)
+- File storage: S3-compatible (RustFS locally, see ADR 0008)
 - Tests: Jest (unit), Playwright (e2e)
-- Local infra: docker-compose (postgres, redis, minio)
+- Local infra: docker-compose (postgres, redis, storage, mailpit)
 
 ## Architecture rules
 
@@ -93,5 +93,5 @@ dependency. Do not skip tests.
 
 - `npx nx serve api` / `npx nx serve web` — dev servers (web proxies `/api` to the API)
 - `npx nx run-many -t lint test build` — full check before committing
-- `docker compose up -d` — start postgres, redis, minio, mailpit (local inbox: http://localhost:8025)
+- `docker compose up -d` — start postgres, redis, storage (RustFS), mailpit (local inbox: http://localhost:8025)
 - `npx prisma migrate dev --name <change>` — create + apply a migration (schema in `apps/api/prisma/schema.prisma`)

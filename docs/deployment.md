@@ -96,5 +96,5 @@ Every `git push` to `main` redeploys automatically.
 
 ## Local development is unchanged
 
-`docker compose up -d` still provides Postgres, Redis, MinIO and Mailpit locally;
+`docker compose up -d` still provides Postgres, Redis, RustFS (S3 storage) and Mailpit locally;
 `TRUST_PROXY` and `SERVE_WEB_APP` stay `false` in `.env`.
