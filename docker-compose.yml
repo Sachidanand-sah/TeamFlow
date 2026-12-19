@@ -26,20 +26,24 @@ services:
     volumes:
       - redis-data:/data
 
-  minio:
-    image: minio/minio:latest
+  # S3-compatible object storage (RustFS). Replaces MinIO, whose images are no
+  # longer published: see docs/adr/0008-rustfs-local-object-storage.md.
+  storage:
+    image: rustfs/rustfs:1.1.0
     restart: unless-stopped
-    command: server /data --console-address ":9001"
+    command: /data
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-teamflow}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-teamflow-secret}
+      # The API signs URLs with these same keys, so .env is the single source of truth.
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-teamflow}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-teamflow-secret}
       # Browsers upload/download directly with signed URLs: allow only the web app.
-      MINIO_API_CORS_ALLOW_ORIGIN: ${CORS_ORIGIN:-http://localhost:4200}
+      RUSTFS_CORS_ALLOWED_ORIGINS: ${CORS_ORIGIN:-http://localhost:4200}
+      RUSTFS_CONSOLE_ENABLE: 'true'
     ports:
       - '127.0.0.1:9000:9000'
       - '127.0.0.1:9001:9001'
     volumes:
-      - minio-data:/data
+      - storage-data:/data
 
   # Local SMTP server that catches every email: inbox UI at http://localhost:8025.
   # Nothing is ever delivered to real addresses.
@@ -53,4 +57,4 @@ services:
 volumes:
   postgres-data:
   redis-data:
-  minio-data:
+  storage-data:

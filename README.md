@@ -40,7 +40,7 @@ Requirements: Node.js 22+ and Docker Desktop.
 ```bash
 npm install
 cp .env.example .env          # then set JWT_ACCESS_SECRET to a long random string
-docker compose up -d          # postgres, redis, minio, mailpit
+docker compose up -d          # postgres, redis, storage (RustFS), mailpit
 npx prisma migrate dev        # apply database migrations
 npx nx serve web              # starts the API too; open http://localhost:4200
 ```
@@ -53,12 +53,12 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
 Local services:
 
-| Service       | URL                       | Notes                                      |
-| ------------- | ------------------------- | ------------------------------------------ |
-| Web app       | http://localhost:4200     | proxies `/api` and `/socket.io` to the API |
-| API           | http://localhost:3000/api | `GET /api/health`                          |
-| Mailpit inbox | http://localhost:8025     | every email sent locally lands here        |
-| MinIO console | http://localhost:9001     | user/password from `.env`                  |
+| Service        | URL                       | Notes                                         |
+| -------------- | ------------------------- | --------------------------------------------- |
+| Web app        | http://localhost:4200     | proxies `/api` and `/socket.io` to the API    |
+| API            | http://localhost:3000/api | `GET /api/health`                             |
+| Mailpit inbox  | http://localhost:8025     | every email sent locally lands here           |
+| RustFS console | http://localhost:9001     | `S3_ACCESS_KEY` / `S3_SECRET_KEY` from `.env` |
 
 ## Everyday commands
 
