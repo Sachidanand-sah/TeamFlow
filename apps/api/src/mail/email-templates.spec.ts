@@ -1,6 +1,7 @@
 import {
   commentAddedEmail,
   escapeHtml,
+  passwordResetEmail,
   taskAssignedEmail,
   TaskEmailContext,
 } from './email-templates';
@@ -62,5 +63,32 @@ describe('commentAddedEmail', () => {
     expect(email.subject).toBe('[WEB-3] New comment from Ann');
     expect(email.text).toContain('Looks <good>');
     expect(email.html).toContain('Looks &lt;good&gt;');
+  });
+});
+
+describe('passwordResetEmail', () => {
+  const reset = {
+    recipientEmail: 'ann@example.com',
+    recipientName: '<Ann>',
+    resetUrl: 'https://app.example.com/reset-password#token=abc',
+    ttlMinutes: 30,
+  };
+
+  it('links to the reset page and states the expiry', () => {
+    const email = passwordResetEmail(reset);
+
+    expect(email.to).toBe('ann@example.com');
+    expect(email.subject).toBe('Reset your TeamFlow password');
+    expect(email.text).toContain(reset.resetUrl);
+    expect(email.text).toContain('within 30 minutes');
+    expect(email.html).toContain(`href="${reset.resetUrl}"`);
+  });
+
+  it('tells people who did not ask that they can ignore it', () => {
+    const email = passwordResetEmail(reset);
+
+    expect(email.html).toContain('ignore this email');
+    expect(email.html).not.toContain('member of this TeamFlow workspace');
+    expect(email.html).toContain('&lt;Ann&gt;');
   });
 });

@@ -133,4 +133,33 @@ describe('AuthService', () => {
     expect(completed).toBe(true);
     expect(service.isAuthenticated()).toBe(false);
   });
+
+  it('requests a reset link without touching the session', () => {
+    let done = false;
+    service
+      .requestPasswordReset({ email: 'ann@example.com' })
+      .subscribe(() => (done = true));
+
+    const req = http.expectOne('/api/auth/forgot-password');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ email: 'ann@example.com' });
+    req.flush(null, { status: 202, statusText: 'Accepted' });
+
+    expect(done).toBe(true);
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('resets the password with the token', () => {
+    service
+      .resetPassword({ token: 'tok', password: 'a-brand-new-password' })
+      .subscribe();
+
+    const req = http.expectOne('/api/auth/reset-password');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      token: 'tok',
+      password: 'a-brand-new-password',
+    });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
 });

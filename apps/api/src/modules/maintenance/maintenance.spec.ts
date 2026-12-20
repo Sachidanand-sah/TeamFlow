@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { StorageService } from '../../storage/storage.service';
 import { AttachmentsRepository } from '../attachments/attachments.repository';
+import { PasswordResetRepository } from '../auth/password-reset/password-reset.repository';
 import { RefreshTokenRepository } from '../auth/refresh-token.repository';
 import {
   MaintenanceProcessor,
@@ -17,6 +18,7 @@ describe('MaintenanceProcessor', () => {
   let refreshTokens: { deleteExpired: jest.Mock };
   let attachments: { findStalePending: jest.Mock; deleteMany: jest.Mock };
   let storage: { delete: jest.Mock };
+  let resetTokens: { deleteExpired: jest.Mock };
   let processor: MaintenanceProcessor;
 
   beforeEach(() => {
@@ -29,17 +31,20 @@ describe('MaintenanceProcessor', () => {
       deleteMany: jest.fn(),
     };
     storage = { delete: jest.fn().mockResolvedValue(undefined) };
+    resetTokens = { deleteExpired: jest.fn().mockResolvedValue(1) };
     processor = new MaintenanceProcessor(
       refreshTokens as unknown as RefreshTokenRepository,
       attachments as unknown as AttachmentsRepository,
       storage as unknown as StorageService,
+      resetTokens as unknown as PasswordResetRepository,
     );
   });
 
-  it('deletes expired refresh tokens and abandoned uploads', async () => {
+  it('deletes expired tokens and abandoned uploads', async () => {
     const result = await processor.cleanup(now);
 
     expect(refreshTokens.deleteExpired).toHaveBeenCalledWith(now);
+    expect(resetTokens.deleteExpired).toHaveBeenCalledWith(now);
     expect(attachments.findStalePending).toHaveBeenCalledWith(
       new Date(now.getTime() - STALE_UPLOAD_AGE_MS),
       500,
@@ -47,7 +52,11 @@ describe('MaintenanceProcessor', () => {
     expect(storage.delete).toHaveBeenCalledWith('k-1');
     expect(storage.delete).toHaveBeenCalledWith('k-2');
     expect(attachments.deleteMany).toHaveBeenCalledWith(['a-1', 'a-2']);
-    expect(result).toEqual({ expiredRefreshTokens: 3, staleUploads: 2 });
+    expect(result).toEqual({
+      expiredRefreshTokens: 3,
+      expiredResetTokens: 1,
+      staleUploads: 2,
+    });
   });
 
   it('removes rows even when the object was never uploaded', async () => {

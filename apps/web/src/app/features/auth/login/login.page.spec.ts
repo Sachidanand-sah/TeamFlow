@@ -14,10 +14,17 @@ describe('LoginPage', () => {
   let fixture: ComponentFixture<LoginPage>;
   let auth: { login: jest.Mock };
   let returnUrl: string | null;
+  let reset: string | null;
+
+  async function create(): Promise<void> {
+    fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+  }
 
   beforeEach(async () => {
     auth = { login: jest.fn() };
     returnUrl = null;
+    reset = null;
 
     await TestBed.configureTestingModule({
       imports: [LoginPage],
@@ -26,17 +33,22 @@ describe('LoginPage', () => {
         { provide: AuthService, useValue: auth },
         {
           provide: ActivatedRoute,
+          // A getter, so each component instance sees the params set for its test.
           useFactory: () => ({
             snapshot: {
-              queryParamMap: convertToParamMap(returnUrl ? { returnUrl } : {}),
+              get queryParamMap() {
+                return convertToParamMap({
+                  ...(returnUrl ? { returnUrl } : {}),
+                  ...(reset ? { reset } : {}),
+                });
+              },
             },
           }),
         },
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(LoginPage);
-    fixture.detectChanges();
+    await create();
   });
 
   function el(): HTMLElement {
@@ -104,5 +116,30 @@ describe('LoginPage', () => {
     submit();
 
     expect(el().textContent).toContain('Too many attempts');
+  });
+
+  it('links to the forgot-password page', () => {
+    const link = el().querySelector('a[tf-field-action]');
+
+    expect(link?.textContent).toContain('Forgot password?');
+    expect(link?.getAttribute('href')).toBe('/forgot-password');
+  });
+
+  it('uses the autocomplete hints password managers look for', () => {
+    expect(el().querySelector('#email')?.getAttribute('autocomplete')).toBe(
+      'username',
+    );
+    expect(el().querySelector('#password')?.getAttribute('autocomplete')).toBe(
+      'current-password',
+    );
+  });
+
+  it('confirms a successful password reset', async () => {
+    reset = 'done';
+    await create();
+
+    expect(el().querySelector('[role="status"]')?.textContent).toContain(
+      'Your password has been changed',
+    );
   });
 });

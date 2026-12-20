@@ -2,8 +2,10 @@ import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import {
   AuthResponse,
+  ForgotPasswordRequest,
   LoginRequest,
   RegisterRequest,
+  ResetPasswordRequest,
   UserDto,
 } from '@teamflow/shared';
 import {
@@ -62,6 +64,16 @@ export class AuthService {
         tap((response) => this.setSession(response)),
         map((response) => response.user),
       );
+  }
+
+  /** Asks for a reset link. Succeeds the same way whether or not the account exists. */
+  requestPasswordReset(request: ForgotPasswordRequest): Observable<void> {
+    return this.http.post<void>(`${AUTH_API}/forgot-password`, request);
+  }
+
+  /** Sets a new password with the emailed token. Does not sign in. */
+  resetPassword(request: ResetPasswordRequest): Observable<void> {
+    return this.http.post<void>(`${AUTH_API}/reset-password`, request);
   }
 
   /**

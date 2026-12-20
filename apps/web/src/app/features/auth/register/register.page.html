@@ -20,8 +20,9 @@
       <tf-form-field label="Email" for="email" [error]="fieldError('email')">
         <input
           id="email"
+          name="email"
           type="email"
-          autocomplete="email"
+          autocomplete="username"
           placeholder="you@company.com"
           formControlName="email"
           aria-describedby="email-error"
@@ -41,6 +42,7 @@
         <div class="password">
           <input
             id="password"
+            name="password"
             [type]="showPassword() ? 'text' : 'password'"
             autocomplete="new-password"
             placeholder="A long, memorable sentence"

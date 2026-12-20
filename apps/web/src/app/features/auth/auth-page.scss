@@ -50,6 +50,30 @@
   }
 }
 
+.auth-link {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.auth-notice {
+  margin-bottom: 1.5rem;
+}
+
+.auth-sent {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  p {
+    margin: 0;
+    color: var(--tf-color-text-muted);
+  }
+
+  strong {
+    color: var(--tf-color-text);
+  }
+}
+
 .auth-switch {
   margin: 1.75rem 0 0;
   color: var(--tf-color-text-muted);

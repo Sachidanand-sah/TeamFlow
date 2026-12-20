@@ -323,6 +323,12 @@ textarea {
     background: var(--tf-color-danger-surface);
     color: var(--tf-color-danger);
   }
+
+  &--success {
+    border-color: color-mix(in srgb, var(--tf-color-success) 25%, transparent);
+    background: var(--tf-color-success-surface);
+    color: var(--tf-color-text);
+  }
 }
 
 .tf-skeleton {

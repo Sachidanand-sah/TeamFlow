@@ -8,6 +8,9 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { PasswordHasher } from './password-hasher';
+import { PasswordResetProcessor } from './password-reset/password-reset.processor';
+import { PasswordResetRepository } from './password-reset/password-reset.repository';
+import { PasswordResetService } from './password-reset/password-reset.service';
 import { RefreshTokenRepository } from './refresh-token.repository';
 import { RefreshTokenService } from './refresh-token.service';
 
@@ -31,10 +34,13 @@ import { RefreshTokenService } from './refresh-token.service';
     PasswordHasher,
     RefreshTokenService,
     RefreshTokenRepository,
+    PasswordResetService,
+    PasswordResetRepository,
+    PasswordResetProcessor,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
   // The real-time gateway verifies the same access tokens; the maintenance job
-  // deletes expired refresh tokens.
-  exports: [JwtModule, RefreshTokenRepository],
+  // deletes expired refresh and password-reset tokens.
+  exports: [JwtModule, RefreshTokenRepository, PasswordResetRepository],
 })
 export class AuthModule {}

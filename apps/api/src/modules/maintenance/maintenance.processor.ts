@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { StorageService } from '../../storage/storage.service';
 import { MAINTENANCE_QUEUE } from '../../queue/queue.constants';
 import { AttachmentsRepository } from '../attachments/attachments.repository';
+import { PasswordResetRepository } from '../auth/password-reset/password-reset.repository';
 import { RefreshTokenRepository } from '../auth/refresh-token.repository';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -12,6 +13,7 @@ const STALE_UPLOAD_BATCH = 500;
 
 export interface CleanupResult {
   expiredRefreshTokens: number;
+  expiredResetTokens: number;
   staleUploads: number;
 }
 
@@ -24,6 +26,7 @@ export class MaintenanceProcessor extends WorkerHost {
     private readonly refreshTokens: RefreshTokenRepository,
     private readonly attachments: AttachmentsRepository,
     private readonly storage: StorageService,
+    private readonly resetTokens: PasswordResetRepository,
   ) {
     super();
   }
@@ -31,13 +34,14 @@ export class MaintenanceProcessor extends WorkerHost {
   async process(): Promise<CleanupResult> {
     const result = await this.cleanup(new Date());
     this.logger.log(
-      `Cleanup: ${result.expiredRefreshTokens} expired refresh tokens, ${result.staleUploads} abandoned uploads`,
+      `Cleanup: ${result.expiredRefreshTokens} expired refresh tokens, ${result.expiredResetTokens} expired reset tokens, ${result.staleUploads} abandoned uploads`,
     );
     return result;
   }
 
   async cleanup(now: Date): Promise<CleanupResult> {
     const expiredRefreshTokens = await this.refreshTokens.deleteExpired(now);
+    const expiredResetTokens = await this.resetTokens.deleteExpired(now);
 
     const stale = await this.attachments.findStalePending(
       new Date(now.getTime() - STALE_UPLOAD_AGE_MS),
@@ -51,6 +55,10 @@ export class MaintenanceProcessor extends WorkerHost {
       await this.attachments.deleteMany(stale.map((s) => s.id));
     }
 
-    return { expiredRefreshTokens, staleUploads: stale.length };
+    return {
+      expiredRefreshTokens,
+      expiredResetTokens,
+      staleUploads: stale.length,
+    };
   }
 }

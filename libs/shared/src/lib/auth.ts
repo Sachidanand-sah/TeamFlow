@@ -41,3 +41,17 @@ export interface AuthResponse {
   expiresIn: number;
   user: UserDto;
 }
+
+/** How long a password-reset link stays valid. Shown in the email and the UI. */
+export const PASSWORD_RESET_TTL_MINUTES = 30;
+
+/** Step 1: "email me a reset link". The response is the same whether or not the account exists. */
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+/** Step 2: set a new password with the single-use token from the emailed link. */
+export interface ResetPasswordRequest {
+  token: string;
+  password: string;
+}

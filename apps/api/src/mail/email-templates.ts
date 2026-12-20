@@ -19,16 +19,20 @@ function subjectLine(value: string): string {
   return value.replace(/[\r\n]+/g, ' ').slice(0, 200);
 }
 
+const MEMBER_FOOTER =
+  'You receive this because you are a member of this TeamFlow workspace.';
+
 function layout(
   paragraphs: string[],
   link: { href: string; label: string },
+  footer: string = MEMBER_FOOTER,
 ): string {
   const body = paragraphs.map((p) => `<p>${p}</p>`).join('\n');
   return `<!doctype html>
 <html><body style="font-family: system-ui, sans-serif; color: #1d2433; line-height: 1.5;">
 ${body}
 <p><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></p>
-<p style="color:#5b6475;font-size:12px;">You receive this because you are a member of this TeamFlow workspace.</p>
+<p style="color:#5b6475;font-size:12px;">${escapeHtml(footer)}</p>
 </body></html>`;
 }
 
@@ -93,6 +97,44 @@ export function commentAddedEmail(ctx: CommentEmailContext): EmailMessage {
         `<blockquote style="margin:0;padding-left:12px;border-left:3px solid #d0d5dd;">${escapeHtml(ctx.commentExcerpt)}</blockquote>`,
       ],
       { href: ctx.boardUrl, label: 'Open the board' },
+    ),
+  };
+}
+
+export interface PasswordResetEmailContext {
+  recipientEmail: string;
+  recipientName: string;
+  /** Absolute link that carries the single-use token. */
+  resetUrl: string;
+  ttlMinutes: number;
+}
+
+export function passwordResetEmail(
+  ctx: PasswordResetEmailContext,
+): EmailMessage {
+  const ignore =
+    "If you didn't ask to reset your password, ignore this email. Your password stays the same.";
+  return {
+    to: ctx.recipientEmail,
+    subject: 'Reset your TeamFlow password',
+    text: [
+      `Hi ${ctx.recipientName},`,
+      '',
+      'Someone (hopefully you) asked to reset the password for your TeamFlow account.',
+      `Open this link within ${ctx.ttlMinutes} minutes to choose a new one. It works once.`,
+      '',
+      ctx.resetUrl,
+      '',
+      ignore,
+    ].join('\n'),
+    html: layout(
+      [
+        `Hi ${escapeHtml(ctx.recipientName)},`,
+        'Someone (hopefully you) asked to reset the password for your TeamFlow account.',
+        `Use the link below within <strong>${ctx.ttlMinutes} minutes</strong> to choose a new one. It works once.`,
+      ],
+      { href: ctx.resetUrl, label: 'Choose a new password' },
+      ignore,
     ),
   };
 }

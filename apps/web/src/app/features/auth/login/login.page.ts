@@ -19,6 +19,7 @@ import {
 import { AuthLayout } from '../auth-layout';
 import { safeReturnUrl } from '../../../core/auth/auth.guards';
 import { AuthService } from '../../../core/auth/auth.service';
+import { offerToSavePassword } from '../../../core/auth/password-manager';
 import { httpErrorMessage } from '../../../core/http-error-message';
 
 /** Smart component: owns the form state and talks to AuthService. */
@@ -42,6 +43,9 @@ export class LoginPage {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly showPassword = signal(false);
+  /** Set by the reset-password page after a successful reset. */
+  protected readonly passwordWasReset =
+    this.route.snapshot.queryParamMap.get('reset') === 'done';
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     email: [
@@ -82,8 +86,10 @@ export class LoginPage {
     this.submitting.set(true);
     this.serverError.set(null);
 
-    this.auth.login(this.form.getRawValue()).subscribe({
-      next: () => {
+    const credentials = this.form.getRawValue();
+    this.auth.login(credentials).subscribe({
+      next: (user) => {
+        offerToSavePassword(credentials.email, credentials.password, user.name);
         const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
         void this.router.navigateByUrl(safeReturnUrl(returnUrl));
       },

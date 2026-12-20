@@ -2,7 +2,11 @@ import { BullModule } from '@nestjs/bullmq';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EnvironmentVariables } from '../config/env.validation';
-import { MAINTENANCE_QUEUE, NOTIFICATIONS_QUEUE } from './queue.constants';
+import {
+  AUTH_EMAIL_QUEUE,
+  MAINTENANCE_QUEUE,
+  NOTIFICATIONS_QUEUE,
+} from './queue.constants';
 import { redisOptionsFromUrl } from './redis-connection';
 
 type Config = ConfigService<EnvironmentVariables, true>;
@@ -28,7 +32,7 @@ type Config = ConfigService<EnvironmentVariables, true>;
         },
       }),
     }),
-    ...[NOTIFICATIONS_QUEUE, MAINTENANCE_QUEUE].map((name) =>
+    ...[NOTIFICATIONS_QUEUE, MAINTENANCE_QUEUE, AUTH_EMAIL_QUEUE].map((name) =>
       BullModule.registerQueueAsync({
         name,
         inject: [ConfigService],

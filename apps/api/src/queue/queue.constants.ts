@@ -1,6 +1,7 @@
 /** Queue names, shared by producers and processors. */
 export const NOTIFICATIONS_QUEUE = 'notifications';
 export const MAINTENANCE_QUEUE = 'maintenance';
+export const AUTH_EMAIL_QUEUE = 'auth-email';
 
 /**
  * Notification jobs carry ids only; workers reload fresh data when they run, so an
@@ -33,3 +34,17 @@ export const NOTIFICATION_JOBS = {
 } as const;
 
 export const MAINTENANCE_CLEANUP_JOB = 'cleanup';
+
+/**
+ * "Send a password-reset link to this address."
+ * Only the address is queued: the worker looks the account up and creates the token,
+ * so the HTTP request does identical work whether or not the account exists, and the
+ * raw token never sits in Redis.
+ */
+export interface PasswordResetRequestedJob {
+  email: string;
+}
+
+export const AUTH_EMAIL_JOBS = {
+  passwordReset: 'password-reset',
+} as const;

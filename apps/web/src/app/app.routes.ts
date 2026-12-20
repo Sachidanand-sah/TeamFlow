@@ -20,6 +20,24 @@ export const appRoutes: Route[] = [
       ),
   },
   {
+    path: 'forgot-password',
+    canActivate: [guestGuard],
+    title: 'Forgot password · TeamFlow',
+    loadComponent: () =>
+      import('./features/auth/forgot-password/forgot-password.page').then(
+        (m) => m.ForgotPasswordPage,
+      ),
+  },
+  {
+    path: 'reset-password',
+    canActivate: [guestGuard],
+    title: 'Choose a new password · TeamFlow',
+    loadComponent: () =>
+      import('./features/auth/reset-password/reset-password.page').then(
+        (m) => m.ResetPasswordPage,
+      ),
+  },
+  {
     // Everything below needs a session; the guard on the parent covers all children.
     path: '',
     canActivate: [authGuard],

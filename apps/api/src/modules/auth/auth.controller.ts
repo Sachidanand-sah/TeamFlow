@@ -12,8 +12,11 @@ import { AuthResponse } from '@teamflow/shared';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { Public } from './decorators/public.decorator';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { PasswordResetService } from './password-reset/password-reset.service';
 import {
   clearRefreshCookie,
   readRefreshCookie,
@@ -30,7 +33,10 @@ const CREDENTIALS_THROTTLE = { default: { limit: 5, ttl: 60_000 } };
 @Public()
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly passwordReset: PasswordResetService,
+  ) {}
 
   @Throttle(CREDENTIALS_THROTTLE)
   @Post('register')
@@ -81,5 +87,27 @@ export class AuthController {
   ): Promise<void> {
     await this.auth.logout(readRefreshCookie(req));
     clearRefreshCookie(res);
+  }
+
+  /**
+   * Always 202 with no body, whether or not the address has an account.
+   * WHY: a "no such user" answer would let anyone test which emails are registered.
+   */
+  @Throttle(CREDENTIALS_THROTTLE)
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<void> {
+    await this.passwordReset.requestReset(dto.email);
+  }
+
+  /**
+   * No session is started here: the user signs in with the new password, which is
+   * also the moment the browser's password manager offers to save it.
+   */
+  @Throttle(CREDENTIALS_THROTTLE)
+  @Post('reset-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<void> {
+    await this.passwordReset.resetPassword(dto);
   }
 }

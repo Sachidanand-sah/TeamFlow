@@ -23,6 +23,7 @@ import {
 } from '@teamflow/ui';
 import { AuthLayout } from '../auth-layout';
 import { AuthService } from '../../../core/auth/auth.service';
+import { offerToSavePassword } from '../../../core/auth/password-manager';
 import { httpErrorMessage } from '../../../core/http-error-message';
 
 type Field = 'name' | 'email' | 'password';
@@ -97,8 +98,12 @@ export class RegisterPage {
     this.submitting.set(true);
     this.serverError.set(null);
 
-    this.auth.register(this.form.getRawValue()).subscribe({
-      next: () => void this.router.navigateByUrl('/'),
+    const request = this.form.getRawValue();
+    this.auth.register(request).subscribe({
+      next: (user) => {
+        offerToSavePassword(request.email, request.password, user.name);
+        void this.router.navigateByUrl('/');
+      },
       error: (error: unknown) => {
         this.submitting.set(false);
         this.serverError.set(
