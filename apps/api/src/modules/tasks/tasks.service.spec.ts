@@ -8,6 +8,7 @@ import { DomainEvents } from '../../events/domain-events';
 import { Membership, Prisma } from '../../generated/prisma/client';
 import { ActivityService } from '../activity/activity.service';
 import { ProjectsService } from '../projects/projects.service';
+import { SprintsRepository } from '../sprints/sprints.repository';
 import { MembershipsRepository } from '../workspaces/memberships.repository';
 import { WorkspaceMember } from '../workspaces/workspace-member';
 import { TasksRepository, TaskWithRelations } from './tasks.repository';
@@ -36,6 +37,7 @@ function task(overrides: Partial<TaskWithRelations> = {}): TaskWithRelations {
     position: 0,
     assigneeMembershipId: null,
     reporterId: 'me',
+    sprintId: null,
     createdAt: date,
     updatedAt: date,
     project: { key: 'WEB' },
@@ -77,6 +79,7 @@ describe('TasksService', () => {
   >;
   let projects: jest.Mocked<Pick<ProjectsService, 'get'>>;
   let memberships: jest.Mocked<Pick<MembershipsRepository, 'find'>>;
+  let sprints: jest.Mocked<Pick<SprintsRepository, 'find'>>;
   let activity: jest.Mocked<Pick<ActivityService, 'record'>>;
   let events: jest.Mocked<Pick<DomainEvents, 'publish'>>;
   let service: TasksService;
@@ -92,12 +95,14 @@ describe('TasksService', () => {
     };
     projects = { get: jest.fn() };
     memberships = { find: jest.fn() };
+    sprints = { find: jest.fn() };
     activity = { record: jest.fn() };
     events = { publish: jest.fn() };
     service = new TasksService(
       repo as unknown as TasksRepository,
       projects as unknown as ProjectsService,
       memberships as unknown as MembershipsRepository,
+      sprints as unknown as SprintsRepository,
       activity as unknown as ActivityService,
       events as unknown as DomainEvents,
     );
@@ -124,6 +129,7 @@ describe('TasksService', () => {
         status: 'TODO',
         priority: 'MEDIUM',
         position: 0,
+        sprintId: null,
         assignee: null,
         reporter: { userId: 'me', name: 'Me' },
         createdAt: '2026-05-01T00:00:00.000Z',
@@ -167,6 +173,7 @@ describe('TasksService', () => {
         priority: 'MEDIUM',
         assigneeMembershipId: null,
         reporterId: 'me',
+        sprintId: null,
       });
     });
 
@@ -220,6 +227,66 @@ describe('TasksService', () => {
       ).rejects.toThrow(new NotFoundException('Project not found'));
       expect(events.publish).not.toHaveBeenCalled();
       expect(activity.record).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('sprints', () => {
+    const openSprint = {
+      id: 'sprint-1',
+      workspaceId: WS,
+      projectId: PROJECT,
+      status: 'ACTIVE',
+    };
+
+    it('creates a task directly in an open sprint of the project', async () => {
+      sprints.find.mockResolvedValue(openSprint as never);
+      repo.create.mockResolvedValue(task({ sprintId: 'sprint-1' }));
+
+      const dto = await service.create(member('MEMBER'), PROJECT, {
+        title: 'Fix login',
+        sprintId: 'sprint-1',
+      });
+
+      expect(sprints.find).toHaveBeenCalledWith(WS, PROJECT, 'sprint-1');
+      expect(repo.create).toHaveBeenCalledWith(
+        WS,
+        PROJECT,
+        expect.objectContaining({ sprintId: 'sprint-1' }),
+      );
+      expect(dto.sprintId).toBe('sprint-1');
+    });
+
+    it.each([
+      ['unknown or from another project', null],
+      ['completed', { ...openSprint, status: 'COMPLETED' }],
+    ])('rejects a sprint that is %s', async (_, found) => {
+      sprints.find.mockResolvedValue(found as never);
+
+      await expect(
+        service.update(member('MEMBER'), PROJECT, 't-1', {
+          sprintId: 'sprint-1',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repo.update).not.toHaveBeenCalled();
+    });
+
+    it('moves a task to the backlog without looking up a sprint', async () => {
+      repo.find.mockResolvedValue(task({ sprintId: 'sprint-1' }));
+      repo.update.mockResolvedValue(task({ sprintId: null }));
+
+      await service.update(member('MEMBER'), PROJECT, 't-1', {
+        sprintId: null,
+      });
+
+      expect(sprints.find).not.toHaveBeenCalled();
+      expect(repo.update).toHaveBeenCalledWith(WS, PROJECT, 't-1', {
+        sprintId: null,
+      });
+      expect(activity.record).toHaveBeenCalledWith({
+        ...activityBase,
+        type: 'TASK_UPDATED',
+        data: { fields: ['sprint'] },
+      });
     });
   });
 

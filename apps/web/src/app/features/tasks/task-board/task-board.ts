@@ -4,7 +4,7 @@ import {
   CdkDropList,
   CdkDropListGroup,
 } from '@angular/cdk/drag-drop';
-import { IconComponent } from '@teamflow/ui';
+import { ButtonComponent, IconComponent } from '@teamflow/ui';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,10 +23,14 @@ import {
   Validators,
 } from '@angular/forms';
 import {
+  canDeleteSprint,
   canDeleteTask,
   canEditTasks,
+  canManageSprints,
   MemberDto,
   moveTask,
+  SprintDto,
+  sprintDaysLeft,
   TASK_STATUS_LABELS,
   TASK_STATUSES,
   TASK_TITLE_MAX_LENGTH,
@@ -43,21 +47,58 @@ import {
   BoardStreamEvent,
   RealtimeService,
 } from '../../../core/realtime/realtime.service';
+import { SprintsApi } from '../../../core/sprints/sprints.api';
 import { TasksApi } from '../../../core/tasks/tasks.api';
 import { WorkspacesApi } from '../../../core/workspaces/workspaces.api';
+import {
+  SprintBacklog,
+  SprintStartIntent,
+  SprintUpdateIntent,
+  shortDate,
+  TaskSprintIntent,
+} from '../../sprints/sprint-backlog/sprint-backlog';
 import { TaskAttachments } from '../task-attachments/task-attachments';
 import { TaskCard } from '../task-card';
 import { TaskComments } from '../task-comments/task-comments';
 import { TaskPanel } from '../task-panel/task-panel';
 
 const TASK_ERRORS = {
-  400: 'That person is not a member of this workspace.',
+  400: 'That person or sprint is not available for this project.',
   403: 'Your role does not allow this.',
   404: 'This task no longer exists. Reload the page.',
 };
 
+const SPRINT_ERRORS = {
+  400: 'Check the sprint dates: the end must be after the start, at most 90 days.',
+  409: 'The sprint changed meanwhile (is another one already active?). Reload the page.',
+  403: 'Your role does not allow this.',
+  404: 'This sprint no longer exists. Reload the page.',
+};
+
+/** The browser's local date as `YYYY-MM-DD` (sprint dates are calendar days). */
+export function localToday(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** "3 days left", "Ends today", "2 days overdue". */
+export function daysLeftLabel(days: number): string {
+  if (days === 0) return 'Ends today';
+  const n = Math.abs(days);
+  const unit = n === 1 ? 'day' : 'days';
+  return days > 0 ? `${n} ${unit} left` : `${n} ${unit} overdue`;
+}
+
+export type BoardView = 'board' | 'backlog';
+
 /**
- * Smart: owns the board state (tasks + members) and every task action.
+ * Smart: owns the board state (tasks, members, sprints) and every task and
+ * sprint action.
+ *
+ * With an active sprint, the board shows only that sprint's tasks; without one it
+ * shows the backlog, so a project that never uses sprints works as a plain Kanban.
+ * Positions are per (sprint, status) column, so optimistic moves only renumber the
+ * tasks in view.
  *
  * Moves are OPTIMISTIC: the card moves immediately using the shared `moveTask`
  * (the same ordering the API applies), then the request is sent. If it fails, the
@@ -71,7 +112,9 @@ const TASK_ERRORS = {
     CdkDropList,
     CdkDrag,
     ReactiveFormsModule,
+    ButtonComponent,
     IconComponent,
+    SprintBacklog,
     TaskAttachments,
     TaskCard,
     TaskComments,
@@ -87,6 +130,7 @@ export class TaskBoard implements OnInit {
   readonly role = input.required<WorkspaceRole>();
 
   private readonly api = inject(TasksApi);
+  private readonly sprintsApi = inject(SprintsApi);
   private readonly workspacesApi = inject(WorkspacesApi);
   private readonly auth = inject(AuthService);
   private readonly realtime = inject(RealtimeService);
@@ -98,6 +142,13 @@ export class TaskBoard implements OnInit {
   protected readonly labels = TASK_STATUS_LABELS;
 
   protected readonly tasks = signal<TaskDto[]>([]);
+  protected readonly sprints = signal<SprintDto[]>([]);
+  protected readonly view = signal<BoardView>('board');
+  protected readonly sprintBusy = signal(false);
+  protected readonly completing = signal(false);
+  /** '' = backlog, else a planned sprint id. */
+  protected readonly completeTarget = signal('');
+  protected readonly today = signal(localToday());
   protected readonly members = signal<MemberDto[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
@@ -108,6 +159,48 @@ export class TaskBoard implements OnInit {
   protected readonly adding = signal(false);
 
   protected readonly canEdit = computed(() => canEditTasks(this.role()));
+  protected readonly canManage = computed(() => canManageSprints(this.role()));
+  protected readonly canDeleteSprints = computed(() =>
+    canDeleteSprint(this.role()),
+  );
+
+  protected readonly activeSprint = computed(
+    () => this.sprints().find((s) => s.status === 'ACTIVE') ?? null,
+  );
+  /** Sprint whose tasks the board shows: the active one, else the backlog (null). */
+  private readonly scopeSprintId = computed(
+    () => this.activeSprint()?.id ?? null,
+  );
+  protected readonly boardTasks = computed(() =>
+    this.tasks().filter((t) => t.sprintId === this.scopeSprintId()),
+  );
+  protected readonly plannedSprints = computed(() =>
+    this.sprints().filter((s) => s.status === 'PLANNED'),
+  );
+  /** Live from the tasks in view, so it moves as cards are dragged to Done. */
+  protected readonly progress = computed(() => {
+    const tasks = this.boardTasks();
+    const done = tasks.filter((t) => t.status === 'DONE').length;
+    return {
+      done,
+      total: tasks.length,
+      open: tasks.length - done,
+      percent: tasks.length ? Math.round((done / tasks.length) * 100) : 0,
+    };
+  });
+  protected readonly daysLeft = computed(() => {
+    const sprint = this.activeSprint();
+    const days = sprint ? sprintDaysLeft(sprint, this.today()) : null;
+    return days === null
+      ? null
+      : { label: daysLeftLabel(days), late: days < 0 };
+  });
+  protected readonly sprintDates = computed(() => {
+    const sprint = this.activeSprint();
+    return sprint?.startDate && sprint.endDate
+      ? `${shortDate(sprint.startDate)} – ${shortDate(sprint.endDate)}`
+      : null;
+  });
   protected readonly currentUserId = computed(
     () => this.auth.user()?.id ?? null,
   );
@@ -117,7 +210,7 @@ export class TaskBoard implements OnInit {
     const grouped = Object.fromEntries(
       TASK_STATUSES.map((s) => [s, [] as TaskDto[]]),
     ) as Record<TaskStatus, TaskDto[]>;
-    for (const task of this.tasks()) {
+    for (const task of this.boardTasks()) {
       grouped[task.status].push(task);
     }
     for (const status of TASK_STATUSES) {
@@ -162,6 +255,7 @@ export class TaskBoard implements OnInit {
           forkJoin({
             tasks: this.api.list(workspaceId, projectId),
             members: this.workspacesApi.listMembers(workspaceId),
+            sprints: this.sprintsApi.list(workspaceId, projectId),
           }).pipe(
             map((loaded) => ({ loaded })),
             catchError((error: unknown) => of({ error })),
@@ -177,6 +271,7 @@ export class TaskBoard implements OnInit {
         }
         this.tasks.set(result.loaded.tasks);
         this.members.set(result.loaded.members);
+        this.sprints.set(result.loaded.sprints);
         this.loadError.set(null);
       });
 
@@ -213,6 +308,12 @@ export class TaskBoard implements OnInit {
         break;
       case 'resync':
         this.reload(); // reconnected: we may have missed events
+        this.reloadSprints();
+        break;
+      case 'sprints.changed':
+        // Completing or deleting a sprint also moves tasks, so reload both.
+        this.reloadSprints();
+        this.reload();
         break;
       case 'activity.recorded':
         break; // the activity feed listens for these itself
@@ -223,6 +324,110 @@ export class TaskBoard implements OnInit {
     this.api.list(this.workspaceId(), this.projectId()).subscribe({
       next: (tasks) => this.tasks.set(tasks),
       error: () => undefined, // keep the current board; the next event retries
+    });
+  }
+
+  private reloadSprints(): void {
+    this.sprintsApi.list(this.workspaceId(), this.projectId()).subscribe({
+      next: (sprints) => this.sprints.set(sprints),
+      error: () => undefined,
+    });
+  }
+
+  protected createSprint(): void {
+    this.runSprintAction(
+      this.sprintsApi.create(this.workspaceId(), this.projectId(), {}),
+    );
+  }
+
+  protected startSprint({ sprintId, request }: SprintStartIntent): void {
+    this.runSprintAction(
+      this.sprintsApi.start(
+        this.workspaceId(),
+        this.projectId(),
+        sprintId,
+        request,
+      ),
+      () => this.view.set('board'),
+    );
+  }
+
+  protected updateSprint({ sprintId, request }: SprintUpdateIntent): void {
+    this.runSprintAction(
+      this.sprintsApi.update(
+        this.workspaceId(),
+        this.projectId(),
+        sprintId,
+        request,
+      ),
+    );
+  }
+
+  protected deleteSprint(sprintId: string): void {
+    this.runSprintAction(
+      this.sprintsApi.delete(this.workspaceId(), this.projectId(), sprintId),
+    );
+  }
+
+  protected openCompleteForm(): void {
+    this.completeTarget.set('');
+    this.completing.set(true);
+  }
+
+  protected onCompleteTargetSelected(event: Event): void {
+    this.completeTarget.set((event.target as HTMLSelectElement).value);
+  }
+
+  protected completeSprint(): void {
+    const sprint = this.activeSprint();
+    if (!sprint) return;
+    this.runSprintAction(
+      this.sprintsApi.complete(
+        this.workspaceId(),
+        this.projectId(),
+        sprint.id,
+        {
+          moveOpenTasksTo: this.completeTarget() || null,
+        },
+      ),
+      () => this.completing.set(false),
+    );
+  }
+
+  /** From the backlog's "move to" select. Positions are assigned by the API. */
+  protected moveToSprint({ taskId, sprintId }: TaskSprintIntent): void {
+    this.boardError.set(null);
+    this.api
+      .update(this.workspaceId(), this.projectId(), taskId, { sprintId })
+      .subscribe({
+        next: (task) => this.upsert(task),
+        error: (error: unknown) =>
+          this.boardError.set(httpErrorMessage(error, TASK_ERRORS)),
+      });
+  }
+
+  protected openTask(taskId: string): void {
+    this.selectedId.set(taskId);
+  }
+
+  /** Sprint changes touch many tasks; reload rather than patch locally. */
+  private runSprintAction<T>(
+    request: Observable<T>,
+    onSuccess?: () => void,
+  ): void {
+    this.sprintBusy.set(true);
+    this.boardError.set(null);
+    request.subscribe({
+      next: () => {
+        this.sprintBusy.set(false);
+        onSuccess?.();
+        this.reloadSprints();
+        this.reload();
+      },
+      error: (error: unknown) => {
+        this.sprintBusy.set(false);
+        this.boardError.set(httpErrorMessage(error, SPRINT_ERRORS));
+      },
     });
   }
 
@@ -253,6 +458,8 @@ export class TaskBoard implements OnInit {
     this.api
       .create(this.workspaceId(), this.projectId(), {
         title: this.quickAdd.getRawValue().title,
+        // Added from the sprint board, it belongs to that sprint.
+        sprintId: this.scopeSprintId(),
       })
       .subscribe({
         next: (task) => {
@@ -300,7 +507,11 @@ export class TaskBoard implements OnInit {
 
   private move(taskId: string, status: TaskStatus, index: number): void {
     const previous = this.tasks();
-    this.tasks.set(moveTask(previous, taskId, status, index));
+    const scope = this.scopeSprintId();
+    // moveTask renumbers a column, so give it only the columns in view.
+    const inView = previous.filter((t) => t.sprintId === scope);
+    const others = previous.filter((t) => t.sprintId !== scope);
+    this.tasks.set([...others, ...moveTask(inView, taskId, status, index)]);
     this.boardError.set(null);
 
     this.api

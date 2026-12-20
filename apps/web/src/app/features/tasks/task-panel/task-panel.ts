@@ -17,6 +17,7 @@ import {
 } from '@angular/forms';
 import {
   MemberDto,
+  SprintDto,
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_PRIORITIES,
   TASK_STATUS_LABELS,
@@ -53,6 +54,8 @@ import {
 export class TaskPanel {
   readonly task = input.required<TaskDto>();
   readonly members = input.required<MemberDto[]>();
+  /** The project's sprints; completed ones are shown only if the task is in one. */
+  readonly sprints = input<SprintDto[]>([]);
   readonly canEdit = input(false);
   readonly canDelete = input(false);
   readonly busy = input(false);
@@ -66,6 +69,19 @@ export class TaskPanel {
   protected readonly statuses = TASK_STATUSES;
   protected readonly statusLabels = TASK_STATUS_LABELS;
   protected readonly priorities = TASK_PRIORITIES;
+
+  /** Sprints a task can be moved into, plus its current one so the select shows it. */
+  protected readonly sprintOptions = computed(() =>
+    this.sprints().filter(
+      (s) => s.status !== 'COMPLETED' || s.id === this.task().sprintId,
+    ),
+  );
+
+  protected sprintLabel(sprint: SprintDto): string {
+    if (sprint.status === 'ACTIVE') return `${sprint.name} (active)`;
+    if (sprint.status === 'COMPLETED') return `${sprint.name} (completed)`;
+    return sprint.name;
+  }
 
   protected priorityLabel(priority: TaskPriority): string {
     return priority.charAt(0) + priority.slice(1).toLowerCase();
@@ -128,6 +144,14 @@ export class TaskPanel {
     const status = (event.target as HTMLSelectElement).value as TaskStatus;
     if (status !== this.task().status) {
       this.statusChange.emit(status);
+    }
+  }
+
+  /** Like status: applies at once, so it can't be lost with unsaved form edits. */
+  protected onSprintSelected(event: Event): void {
+    const sprintId = (event.target as HTMLSelectElement).value || null;
+    if (sprintId !== this.task().sprintId) {
+      this.save.emit({ sprintId });
     }
   }
 

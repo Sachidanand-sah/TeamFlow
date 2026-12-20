@@ -55,6 +55,28 @@
           </select>
         </dd>
 
+        <dt><label for="task-sprint">Sprint</label></dt>
+        <dd>
+          <select
+            id="task-sprint"
+            [disabled]="!canEdit() || busy()"
+            (change)="onSprintSelected($event)"
+          >
+            <option value="" [selected]="task().sprintId === null">
+              Backlog
+            </option>
+            @for (sprint of sprintOptions(); track sprint.id) {
+              <option
+                [value]="sprint.id"
+                [selected]="sprint.id === task().sprintId"
+                [disabled]="sprint.status === 'COMPLETED'"
+              >
+                {{ sprintLabel(sprint) }}
+              </option>
+            }
+          </select>
+        </dd>
+
         <dt><label for="task-priority">Priority</label></dt>
         <dd>
           <select id="task-priority" formControlName="priority">

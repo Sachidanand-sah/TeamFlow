@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   MemberDto,
+  SprintDto,
   TaskDto,
   TaskStatus,
   WorkspaceRole,
@@ -16,15 +17,17 @@ import {
   BoardStreamEvent,
   RealtimeService,
 } from '../../../core/realtime/realtime.service';
+import { SprintsApi } from '../../../core/sprints/sprints.api';
 import { TasksApi } from '../../../core/tasks/tasks.api';
 import { WorkspacesApi } from '../../../core/workspaces/workspaces.api';
-import { TaskBoard } from './task-board';
+import { daysLeftLabel, localToday, TaskBoard } from './task-board';
 
 function task(
   id: string,
   status: TaskStatus,
   position: number,
   reporterId = 'me',
+  sprintId: string | null = null,
 ): TaskDto {
   return {
     id,
@@ -36,6 +39,7 @@ function task(
     status,
     priority: 'MEDIUM',
     position,
+    sprintId,
     assignee: null,
     reporter: { userId: reporterId, name: 'Someone' },
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -53,14 +57,43 @@ const members: MemberDto[] = [
   },
 ];
 
+function sprint(
+  id: string,
+  status: SprintDto['status'],
+  extra: Partial<SprintDto> = {},
+): SprintDto {
+  return {
+    id,
+    projectId: 'p-1',
+    number: 1,
+    name: `Sprint ${id}`,
+    goal: null,
+    status,
+    startDate: null,
+    endDate: null,
+    startedAt: null,
+    completedAt: null,
+    taskCount: 0,
+    doneCount: 0,
+    ...extra,
+  };
+}
+
 type Api = Record<keyof TasksApi, jest.Mock>;
+type SprintApi = Record<keyof SprintsApi, jest.Mock>;
 
 describe('TaskBoard', () => {
   let fixture: ComponentFixture<TaskBoard>;
   let api: Api;
+  let sprintsApi: SprintApi;
 
-  async function render(role: WorkspaceRole, tasks: TaskDto[]) {
+  async function render(
+    role: WorkspaceRole,
+    tasks: TaskDto[],
+    sprints: SprintDto[] = [],
+  ) {
     api.list.mockReturnValue(of(tasks));
+    sprintsApi.list.mockReturnValue(of(sprints));
     fixture = TestBed.createComponent(TaskBoard);
     fixture.componentRef.setInput('workspaceId', 'ws-1');
     fixture.componentRef.setInput('projectId', 'p-1');
@@ -116,11 +149,20 @@ describe('TaskBoard', () => {
       move: jest.fn(),
       delete: jest.fn(),
     };
+    sprintsApi = {
+      list: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      start: jest.fn(),
+      complete: jest.fn(),
+      delete: jest.fn(),
+    };
     live = new Subject<BoardStreamEvent>();
     TestBed.configureTestingModule({
       imports: [TaskBoard],
       providers: [
         { provide: TasksApi, useValue: api },
+        { provide: SprintsApi, useValue: sprintsApi },
         { provide: RealtimeService, useValue: { boardEvents: () => live } },
         // The panel's comment thread has its own spec; here it is empty.
         { provide: CommentsApi, useValue: { list: () => of([]) } },
@@ -209,7 +251,10 @@ describe('TaskBoard', () => {
     el.querySelector('.quick-add')?.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
-    expect(api.create).toHaveBeenCalledWith('ws-1', 'p-1', { title: 'Task 9' });
+    expect(api.create).toHaveBeenCalledWith('ws-1', 'p-1', {
+      title: 'Task 9',
+      sprintId: null,
+    });
     expect(columnTitles(el, 'TODO')).toEqual(['Task 9']);
     expect(input.value).toBe('');
   });
@@ -368,6 +413,176 @@ describe('TaskBoard', () => {
       fixture.detectChanges();
 
       expect(columnTitles(el, 'TODO')).toEqual(['Task 9']);
+    });
+  });
+  describe('sprints', () => {
+    const active = sprint('a', 'ACTIVE', {
+      startDate: '2026-12-14',
+      endDate: '2026-12-27',
+      goal: 'Ship login',
+    });
+
+    it('shows only the active sprint on the board, with its progress', async () => {
+      const el = await render(
+        'MEMBER',
+        [
+          task('1', 'TODO', 0, 'me', 'a'),
+          task('2', 'DONE', 0, 'me', 'a'),
+          task('3', 'TODO', 0), // backlog
+        ],
+        [active, sprint('p', 'PLANNED')],
+      );
+
+      expect(columnTitles(el, 'TODO')).toEqual(['Task 1']);
+      expect(columnTitles(el, 'DONE')).toEqual(['Task 2']);
+      const bar = el.querySelector('.sprint-bar');
+      expect(bar?.textContent).toContain('Sprint a');
+      expect(bar?.textContent).toContain('Ship login');
+      expect(bar?.textContent).toContain('1 of 2 done');
+      expect(
+        el.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow'),
+      ).toBe('50');
+    });
+
+    it('shows the backlog as a plain Kanban when no sprint is active', async () => {
+      const el = await render(
+        'MEMBER',
+        [task('1', 'TODO', 0, 'me', 'p'), task('3', 'TODO', 0)],
+        [sprint('p', 'PLANNED')],
+      );
+
+      expect(columnTitles(el, 'TODO')).toEqual(['Task 3']);
+      expect(el.querySelector('.sprint-bar')).toBeNull();
+    });
+
+    it('quick-adds into the active sprint', async () => {
+      const el = await render('MEMBER', [], [active]);
+      api.create.mockReturnValue(of(task('9', 'TODO', 0, 'me', 'a')));
+
+      const input = el.querySelector<HTMLInputElement>('#quick-add-title');
+      if (!input) throw new Error('quick add missing');
+      input.value = 'Task 9';
+      input.dispatchEvent(new Event('input'));
+      el.querySelector('.quick-add')?.dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(api.create).toHaveBeenCalledWith('ws-1', 'p-1', {
+        title: 'Task 9',
+        sprintId: 'a',
+      });
+    });
+
+    it('renumbers only the columns in view on an optimistic move', async () => {
+      const t1 = task('1', 'TODO', 0, 'me', 'a');
+      const backlogTask = task('3', 'IN_PROGRESS', 0);
+      await render('MEMBER', [t1, backlogTask], [active]);
+      api.move.mockReturnValue(new Subject<TaskDto>());
+
+      drop(t1, 'TODO', 'IN_PROGRESS', 0);
+
+      const board = fixture.componentInstance as unknown as {
+        tasks(): TaskDto[];
+      };
+      const byId = new Map(board.tasks().map((t) => [t.id, t]));
+      expect(byId.get('1')).toMatchObject({
+        status: 'IN_PROGRESS',
+        position: 0,
+      });
+      // The backlog's In progress column was not touched.
+      expect(byId.get('3')).toEqual(backlogTask);
+    });
+
+    it('completes the sprint, moving open tasks to a planned sprint', async () => {
+      const el = await render(
+        'MEMBER',
+        [task('1', 'TODO', 0, 'me', 'a')],
+        [active, sprint('p', 'PLANNED')],
+      );
+      sprintsApi.complete.mockReturnValue(of(active));
+
+      const open = Array.from(
+        el.querySelectorAll<HTMLElement>('.sprint-bar tf-button'),
+      ).find((b) => b.textContent?.includes('Complete sprint'));
+      open?.querySelector('button')?.click();
+      fixture.detectChanges();
+      const select = el.querySelector<HTMLSelectElement>('#complete-target');
+      if (!select) throw new Error('complete form missing');
+      select.value = 'p';
+      select.dispatchEvent(new Event('change'));
+      el.querySelector('.sprint-bar__complete')?.dispatchEvent(
+        new Event('submit'),
+      );
+      fixture.detectChanges();
+
+      expect(sprintsApi.complete).toHaveBeenCalledWith('ws-1', 'p-1', 'a', {
+        moveOpenTasksTo: 'p',
+      });
+      // Reloaded afterwards: completing moved tasks.
+      expect(sprintsApi.list).toHaveBeenCalledTimes(2);
+      expect(api.list).toHaveBeenCalledTimes(2);
+    });
+
+    it('hides sprint management from viewers', async () => {
+      const el = await render('VIEWER', [], [active]);
+
+      expect(el.querySelector('.sprint-bar')).not.toBeNull();
+      expect(el.querySelector('.sprint-bar tf-button')).toBeNull();
+    });
+
+    it('switches to the backlog view', async () => {
+      const el = await render('MEMBER', [task('3', 'TODO', 0)], [active]);
+
+      const tabs = el.querySelectorAll<HTMLButtonElement>('[role=tab]');
+      tabs[1].click();
+      fixture.detectChanges();
+
+      expect(el.querySelector('tf-sprint-backlog')).not.toBeNull();
+      expect(el.querySelector('.board')).toBeNull();
+    });
+
+    it('reloads tasks and sprints when sprints change elsewhere', async () => {
+      await render('VIEWER', [], [active]);
+
+      liveEvent({ type: 'sprints.changed', projectId: 'p-1', actorId: 'bob' });
+
+      expect(sprintsApi.list).toHaveBeenCalledTimes(2);
+      expect(api.list).toHaveBeenCalledTimes(2);
+    });
+
+    it('explains a failed sprint action', async () => {
+      const el = await render('MEMBER', [], [active]);
+      sprintsApi.complete.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { message: 'Only the active sprint can be completed' },
+            }),
+        ),
+      );
+      const board = fixture.componentInstance as unknown as {
+        completeSprint(): void;
+      };
+
+      board.completeSprint();
+      fixture.detectChanges();
+
+      expect(el.querySelector('.board-error')?.textContent).toContain(
+        'is another one already active?',
+      );
+    });
+  });
+
+  describe('helpers', () => {
+    it('formats the local date', () => {
+      expect(localToday(new Date(2026, 0, 5))).toBe('2026-01-05');
+    });
+
+    it('labels days left', () => {
+      expect(daysLeftLabel(3)).toBe('3 days left');
+      expect(daysLeftLabel(1)).toBe('1 day left');
+      expect(daysLeftLabel(0)).toBe('Ends today');
+      expect(daysLeftLabel(-2)).toBe('2 days overdue');
     });
   });
 });

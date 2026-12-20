@@ -18,6 +18,7 @@ import { DomainEvents } from '../../events/domain-events';
 import { orNotFound } from '../../prisma/prisma-errors';
 import { ActivityService } from '../activity/activity.service';
 import { ProjectsService } from '../projects/projects.service';
+import { SprintsRepository } from '../sprints/sprints.repository';
 import { MembershipsRepository } from '../workspaces/memberships.repository';
 import { WorkspaceMember } from '../workspaces/workspace-member';
 import {
@@ -40,6 +41,7 @@ export function toTaskDto(task: TaskWithRelations): TaskDto {
     status: task.status,
     priority: task.priority,
     position: task.position,
+    sprintId: task.sprintId,
     assignee: task.assignee
       ? { userId: task.assignee.user.id, name: task.assignee.user.name }
       : null,
@@ -68,6 +70,7 @@ export function changedFields(
   if (before.assigneeMembershipId !== after.assigneeMembershipId) {
     fields.push('assignee');
   }
+  if (before.sprintId !== after.sprintId) fields.push('sprint');
   return fields;
 }
 
@@ -84,6 +87,7 @@ export class TasksService {
     private readonly tasks: TasksRepository,
     private readonly projects: ProjectsService,
     private readonly memberships: MembershipsRepository,
+    private readonly sprints: SprintsRepository,
     private readonly activity: ActivityService,
     private readonly events: DomainEvents,
   ) {}
@@ -112,6 +116,11 @@ export class TasksService {
       member,
       request.assigneeId,
     );
+    const sprintId = await this.resolveSprint(
+      member,
+      projectId,
+      request.sprintId,
+    );
     const task = await orNotFound(
       this.tasks.create(member.workspaceId, projectId, {
         title: request.title.trim(),
@@ -120,6 +129,7 @@ export class TasksService {
         priority: request.priority ?? 'MEDIUM',
         assigneeMembershipId: assigneeMembershipId ?? null,
         reporterId: member.userId,
+        sprintId: sprintId ?? null,
       }),
       PROJECT_NOT_FOUND,
     );
@@ -159,6 +169,13 @@ export class TasksService {
       data.assigneeMembershipId = await this.resolveAssignee(
         member,
         request.assigneeId,
+      );
+    }
+    if (request.sprintId !== undefined) {
+      data.sprintId = await this.resolveSprint(
+        member,
+        projectId,
+        request.sprintId,
       );
     }
 
@@ -273,6 +290,32 @@ export class TasksService {
       workspaceId: member.workspaceId,
       event: { ...payload, projectId, actorId: member.userId },
     });
+  }
+
+  /**
+   * Checks a sprint id from the client: it must be a sprint of THIS project that is
+   * still open. WHY: otherwise a task could be filed into another project's (or
+   * another tenant's) sprint, or into a sprint that is already closed.
+   */
+  private async resolveSprint(
+    member: WorkspaceMember,
+    projectId: string,
+    sprintId: string | null | undefined,
+  ): Promise<string | null | undefined> {
+    if (sprintId === undefined || sprintId === null) {
+      return sprintId;
+    }
+    const sprint = await this.sprints.find(
+      member.workspaceId,
+      projectId,
+      sprintId,
+    );
+    if (!sprint || sprint.status === 'COMPLETED') {
+      throw new BadRequestException(
+        'Tasks can only be added to a planned or active sprint of this project',
+      );
+    }
+    return sprint.id;
   }
 
   /**

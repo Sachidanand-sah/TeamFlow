@@ -11,6 +11,7 @@ import { CommentsModule } from '../modules/comments/comments.module';
 import { DashboardModule } from '../modules/dashboard/dashboard.module';
 import { ProjectsModule } from '../modules/projects/projects.module';
 import { RealtimeModule } from '../modules/realtime/realtime.module';
+import { SprintsModule } from '../modules/sprints/sprints.module';
 import { TasksModule } from '../modules/tasks/tasks.module';
 import { UsersModule } from '../modules/users/users.module';
 import { WorkspacesModule } from '../modules/workspaces/workspaces.module';
@@ -38,6 +39,7 @@ import { HealthController } from './health.controller';
     WorkspacesModule,
     ProjectsModule,
     TasksModule,
+    SprintsModule,
     ActivityModule,
     DashboardModule,
     CommentsModule,

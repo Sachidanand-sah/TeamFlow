@@ -1,0 +1,222 @@
+@if (canManage()) {
+  <div class="toolbar">
+    <p class="tf-muted">
+      Plan work into sprints. The active sprint is what the board shows.
+    </p>
+    <tf-button
+      variant="secondary"
+      [disabled]="busy()"
+      (click)="createSprint.emit()"
+    >
+      <tf-icon name="plus" />
+      Create sprint
+    </tf-button>
+  </div>
+}
+
+<ng-template #taskRows let-tasks let-current="current">
+  <ul class="rows">
+    @for (task of tasks; track task.id) {
+      <li class="row">
+        <button
+          type="button"
+          class="row__open"
+          [attr.aria-label]="'Open ' + task.key + ': ' + task.title"
+          (click)="openTask.emit(task.id)"
+        >
+          <span class="row__key">{{ task.key }}</span>
+          <span class="row__title">{{ task.title }}</span>
+        </button>
+        <span
+          class="row__status"
+          [class]="'row__status row__status--' + task.status.toLowerCase()"
+          >{{ statusLabel(task) }}</span
+        >
+        @if (canManage()) {
+          <label class="visually-hidden" [for]="'move-' + task.id">
+            Move {{ task.key }} to
+          </label>
+          <select
+            class="row__move"
+            [id]="'move-' + task.id"
+            [disabled]="busy()"
+            (change)="onMoveSelected(task, $event)"
+          >
+            <option value="" [selected]="task.sprintId === null">
+              Backlog
+            </option>
+            @for (group of openSprints(); track group.sprint.id) {
+              <option
+                [value]="group.sprint.id"
+                [selected]="group.sprint.id === task.sprintId"
+              >
+                {{ group.sprint.name }}
+              </option>
+            }
+          </select>
+        }
+      </li>
+    } @empty {
+      <li class="rows__empty">
+        {{ current ? 'No tasks in this sprint yet.' : 'The backlog is empty.' }}
+      </li>
+    }
+  </ul>
+</ng-template>
+
+@for (group of openSprints(); track group.sprint.id) {
+  <section
+    class="sprint tf-card"
+    [class.sprint--active]="group.sprint.status === 'ACTIVE'"
+    [attr.aria-labelledby]="'sprint-' + group.sprint.id"
+  >
+    <header class="sprint__header">
+      <div class="sprint__heading">
+        <h2 [id]="'sprint-' + group.sprint.id">{{ group.sprint.name }}</h2>
+        @if (group.sprint.status === 'ACTIVE') {
+          <span class="badge badge--active">Active</span>
+        } @else {
+          <span class="badge">Planned</span>
+        }
+        @if (dateRange(group.sprint); as range) {
+          <span class="tf-muted sprint__dates">{{ range }}</span>
+        }
+        <span class="tf-muted sprint__count">
+          {{ group.tasks.length }}
+          {{ group.tasks.length === 1 ? 'task' : 'tasks' }}
+        </span>
+      </div>
+      @if (canManage() && !isFormFor(group.sprint.id)) {
+        <div class="sprint__actions">
+          @if (group.sprint.status === 'PLANNED') {
+            <tf-button
+              size="sm"
+              [disabled]="busy() || hasActive()"
+              [attr.title]="
+                hasActive() ? 'Complete the active sprint first' : null
+              "
+              (click)="openForm(group.sprint, 'start')"
+            >
+              Start sprint
+            </tf-button>
+          }
+          <tf-button
+            size="sm"
+            variant="ghost"
+            [disabled]="busy()"
+            (click)="openForm(group.sprint, 'edit')"
+          >
+            <tf-icon name="edit" />
+            Edit
+          </tf-button>
+          @if (canDelete() && group.sprint.status === 'PLANNED') {
+            <tf-button
+              size="sm"
+              variant="ghost"
+              [disabled]="busy()"
+              [attr.aria-label]="'Delete ' + group.sprint.name"
+              (click)="confirmDelete(group.sprint, group.tasks.length)"
+            >
+              <tf-icon name="trash" />
+            </tf-button>
+          }
+        </div>
+      }
+    </header>
+
+    @if (group.sprint.goal && !isFormFor(group.sprint.id)) {
+      <p class="sprint__goal"><strong>Goal:</strong> {{ group.sprint.goal }}</p>
+    }
+
+    @if (isFormFor(group.sprint.id)) {
+      <form
+        class="sprint__form"
+        [formGroup]="form"
+        (ngSubmit)="submitForm()"
+        novalidate
+      >
+        @if (formTarget()?.mode === 'edit') {
+          <tf-form-field
+            label="Name"
+            for="sprint-name"
+            [error]="
+              form.controls.name.touched && form.controls.name.invalid
+                ? 'A name is required'
+                : null
+            "
+          >
+            <input id="sprint-name" type="text" formControlName="name" />
+          </tf-form-field>
+        }
+        <div class="sprint__dates-row">
+          <tf-form-field label="Start date" for="sprint-start">
+            <input id="sprint-start" type="date" formControlName="startDate" />
+          </tf-form-field>
+          <tf-form-field label="End date" for="sprint-end">
+            <input id="sprint-end" type="date" formControlName="endDate" />
+          </tf-form-field>
+        </div>
+        <tf-form-field label="Sprint goal" for="sprint-goal">
+          <textarea
+            id="sprint-goal"
+            rows="2"
+            placeholder="What should this sprint achieve?"
+            formControlName="goal"
+          ></textarea>
+        </tf-form-field>
+        @if (formError(); as message) {
+          <p class="tf-alert tf-alert--danger" role="alert">{{ message }}</p>
+        }
+        <div class="sprint__form-actions">
+          <tf-button variant="ghost" (click)="closeForm()">Cancel</tf-button>
+          <tf-button type="submit" [loading]="busy()">
+            {{ formTarget()?.mode === 'start' ? 'Start sprint' : 'Save' }}
+          </tf-button>
+        </div>
+      </form>
+    }
+
+    <ng-container
+      *ngTemplateOutlet="
+        taskRows;
+        context: { $implicit: group.tasks, current: true }
+      "
+    />
+  </section>
+}
+
+<section class="sprint sprint--backlog tf-card" aria-labelledby="backlog-title">
+  <header class="sprint__header">
+    <div class="sprint__heading">
+      <h2 id="backlog-title">Backlog</h2>
+      <span class="tf-muted sprint__count">
+        {{ backlog().length }} {{ backlog().length === 1 ? 'task' : 'tasks' }}
+      </span>
+    </div>
+  </header>
+  <ng-container
+    *ngTemplateOutlet="
+      taskRows;
+      context: { $implicit: backlog(), current: false }
+    "
+  />
+</section>
+
+@if (completedSprints().length) {
+  <details class="completed">
+    <summary>Completed sprints ({{ completedSprints().length }})</summary>
+    <ul>
+      @for (sprint of completedSprints(); track sprint.id) {
+        <li>
+          <span class="completed__name">{{ sprint.name }}</span>
+          @if (dateRange(sprint); as range) {
+            <span class="tf-muted">{{ range }}</span>
+          }
+          <span class="tf-muted">
+            {{ sprint.doneCount }} of {{ sprint.taskCount }} done
+          </span>
+        </li>
+      }
+    </ul>
+  </details>
+}

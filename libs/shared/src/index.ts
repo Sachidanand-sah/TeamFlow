@@ -8,3 +8,4 @@ export * from './lib/projects';
 export * from './lib/realtime';
 export * from './lib/tasks';
 export * from './lib/workspaces';
+export * from './lib/sprints';

@@ -7,6 +7,7 @@ export const TRACKED_TASK_FIELDS = [
   'description',
   'priority',
   'assignee',
+  'sprint',
 ] as const;
 export type TrackedTaskField = (typeof TRACKED_TASK_FIELDS)[number];
 
@@ -63,6 +64,7 @@ const FIELD_LABELS: Record<TrackedTaskField, string> = {
   description: 'description',
   priority: 'priority',
   assignee: 'assignee',
+  sprint: 'sprint',
 };
 
 function joinLabels(labels: string[]): string {

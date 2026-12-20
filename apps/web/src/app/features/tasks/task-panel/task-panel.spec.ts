@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   MemberDto,
+  SprintDto,
   TaskDto,
   TaskStatus,
   UpdateTaskRequest,
@@ -17,6 +18,7 @@ const task: TaskDto = {
   status: 'TODO',
   priority: 'HIGH',
   position: 0,
+  sprintId: null,
   assignee: { userId: 'bob', name: 'Bob' },
   reporter: { userId: 'me', name: 'Me' },
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -141,5 +143,66 @@ describe('TaskPanel', () => {
     fixture.detectChanges();
 
     expect(title.value).toBe('Typing…');
+  });
+  describe('sprint select', () => {
+    const sprint = (id: string, status: SprintDto['status']): SprintDto => ({
+      id,
+      projectId: 'p-1',
+      number: 1,
+      name: `Sprint ${id}`,
+      goal: null,
+      status,
+      startDate: null,
+      endDate: null,
+      startedAt: null,
+      completedAt: null,
+      taskCount: 0,
+      doneCount: 0,
+    });
+
+    function renderWithSprints(current: TaskDto = task) {
+      render(true, current);
+      fixture.componentRef.setInput('sprints', [
+        sprint('a', 'ACTIVE'),
+        sprint('p', 'PLANNED'),
+        sprint('c', 'COMPLETED'),
+      ]);
+      fixture.detectChanges();
+    }
+
+    const options = () =>
+      Array.from(field<HTMLSelectElement>('#task-sprint').options).map((o) =>
+        o.textContent?.trim(),
+      );
+
+    it('offers the backlog and open sprints, hiding completed ones', () => {
+      renderWithSprints();
+
+      expect(options()).toEqual(['Backlog', 'Sprint a (active)', 'Sprint p']);
+      expect(field<HTMLSelectElement>('#task-sprint').value).toBe('');
+    });
+
+    it('still shows the completed sprint a task belongs to', () => {
+      renderWithSprints({ ...task, sprintId: 'c' });
+
+      expect(options()).toContain('Sprint c (completed)');
+      expect(field<HTMLSelectElement>('#task-sprint').value).toBe('c');
+    });
+
+    it('saves the new sprint at once, and null for the backlog', () => {
+      renderWithSprints();
+      const saved: UpdateTaskRequest[] = [];
+      fixture.componentInstance.save.subscribe((r) => saved.push(r));
+      const select = field<HTMLSelectElement>('#task-sprint');
+
+      select.value = 'p';
+      select.dispatchEvent(new Event('change'));
+      fixture.componentRef.setInput('task', { ...task, sprintId: 'p' });
+      fixture.detectChanges();
+      select.value = '';
+      select.dispatchEvent(new Event('change'));
+
+      expect(saved).toEqual([{ sprintId: 'p' }, { sprintId: null }]);
+    });
   });
 });

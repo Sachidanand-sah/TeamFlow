@@ -144,3 +144,139 @@ tf-task-card:focus-visible {
   transform: translateY(-50%);
   pointer-events: none;
 }
+
+.views {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--tf-color-border);
+}
+
+.views__tab {
+  margin-bottom: -1px;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--tf-color-text-muted);
+  background: none;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--tf-color-text);
+  }
+}
+
+.views__tab--on {
+  border-bottom-color: var(--tf-color-primary);
+  color: var(--tf-color-text);
+}
+
+.sprint-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--tf-color-border);
+  border-radius: var(--tf-radius-lg);
+  background: var(--tf-color-surface);
+}
+
+.sprint-bar__info {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+
+  h2 {
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+}
+
+.sprint-bar__days {
+  font-weight: 500;
+  color: var(--tf-color-text-muted);
+}
+
+.sprint-bar__days--late {
+  color: var(--tf-color-warning);
+}
+
+.sprint-bar__goal {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tf-color-text-muted);
+}
+
+.sprint-bar__progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sprint-bar__count {
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+}
+
+.progress {
+  flex: 1;
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tf-chart-track);
+}
+
+.progress__fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--tf-status-done);
+  transition: width 0.2s ease;
+}
+
+.sprint-bar__complete {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--tf-color-border);
+  font-size: 0.875rem;
+}
+
+.sprint-bar__complete label {
+  display: inline;
+  margin: 0;
+  font-weight: 400;
+}
+
+.sprint-bar__complete select {
+  width: auto;
+  min-width: 12rem;
+}
+
+.sprint-bar__spacer {
+  flex: 1;
+}
+
+.sprint-hint {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  color: var(--tf-color-primary);
+  background: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

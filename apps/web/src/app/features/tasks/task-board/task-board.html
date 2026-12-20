@@ -7,75 +7,211 @@
 } @else if (loadError(); as message) {
   <p class="tf-alert tf-alert--danger" role="alert">{{ message }}</p>
 } @else {
+  <div class="views" role="tablist" aria-label="Project views">
+    <button
+      type="button"
+      role="tab"
+      class="views__tab"
+      [class.views__tab--on]="view() === 'board'"
+      [attr.aria-selected]="view() === 'board'"
+      (click)="view.set('board')"
+    >
+      Board
+    </button>
+    <button
+      type="button"
+      role="tab"
+      class="views__tab"
+      [class.views__tab--on]="view() === 'backlog'"
+      [attr.aria-selected]="view() === 'backlog'"
+      (click)="view.set('backlog')"
+    >
+      Backlog &amp; sprints
+    </button>
+  </div>
+
   @if (boardError(); as message) {
     <p class="tf-alert tf-alert--danger board-error" role="alert">
       {{ message }}
     </p>
   }
 
-  <div class="board" cdkDropListGroup>
-    @for (status of statuses; track status) {
-      <section
-        class="column"
-        [class]="'column column--' + status.toLowerCase()"
-        [attr.aria-labelledby]="'column-' + status"
-      >
-        <header class="column__header">
-          <span class="column__dot" aria-hidden="true"></span>
-          <h2 [id]="'column-' + status">{{ labels[status] }}</h2>
-          <span class="column__count">{{ columns()[status].length }}</span>
-        </header>
-
-        <ul
-          class="column__list"
-          cdkDropList
-          [cdkDropListData]="status"
-          [cdkDropListDisabled]="!canEdit()"
-          (cdkDropListDropped)="onDrop($event)"
-        >
-          @for (task of columns()[status]; track task.id) {
-            <li cdkDrag [cdkDragData]="task">
-              <tf-task-card
-                [task]="task"
-                role="button"
-                tabindex="0"
-                [attr.aria-label]="task.key + ': ' + task.title"
-                (click)="selectedId.set(task.id)"
-                (keydown.enter)="selectedId.set(task.id)"
-              />
-            </li>
-          } @empty {
-            <li class="column__empty" aria-hidden="true">
-              {{ canEdit() ? 'Drop tasks here' : 'No tasks' }}
-            </li>
+  @if (view() === 'backlog') {
+    <tf-sprint-backlog
+      [tasks]="tasks()"
+      [sprints]="sprints()"
+      [canManage]="canManage()"
+      [canDelete]="canDeleteSprints()"
+      [busy]="sprintBusy()"
+      [today]="today()"
+      (createSprint)="createSprint()"
+      (startSprint)="startSprint($event)"
+      (updateSprint)="updateSprint($event)"
+      (deleteSprint)="deleteSprint($event)"
+      (moveTask)="moveToSprint($event)"
+      (openTask)="openTask($event)"
+    />
+  } @else {
+    @if (activeSprint(); as sprint) {
+      <section class="sprint-bar" aria-label="Active sprint">
+        <div class="sprint-bar__info">
+          <h2>{{ sprint.name }}</h2>
+          @if (sprintDates(); as dates) {
+            <span class="tf-muted">{{ dates }}</span>
           }
-        </ul>
-
-        @if (status === 'TODO' && canEdit()) {
-          <form class="quick-add" [formGroup]="quickAdd" (ngSubmit)="addTask()">
-            <label class="visually-hidden" for="quick-add-title">
-              New task title
-            </label>
-            <tf-icon class="quick-add__icon" name="plus" />
-            <input
-              id="quick-add-title"
-              type="text"
-              placeholder="Add a task… (Enter)"
-              autocomplete="off"
-              formControlName="title"
-              [attr.aria-busy]="adding()"
-            />
+          @if (daysLeft(); as days) {
+            <span
+              class="sprint-bar__days"
+              [class.sprint-bar__days--late]="days.late"
+              >{{ days.label }}</span
+            >
+          }
+        </div>
+        @if (sprint.goal) {
+          <p class="sprint-bar__goal">{{ sprint.goal }}</p>
+        }
+        <div class="sprint-bar__progress">
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Sprint progress"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="progress().percent"
+          >
+            <span
+              class="progress__fill"
+              [style.width.%]="progress().percent"
+            ></span>
+          </div>
+          <span class="tf-muted sprint-bar__count">
+            {{ progress().done }} of {{ progress().total }} done
+          </span>
+          @if (canManage() && !completing()) {
+            <tf-button
+              size="sm"
+              variant="secondary"
+              [disabled]="sprintBusy()"
+              (click)="openCompleteForm()"
+            >
+              Complete sprint
+            </tf-button>
+          }
+        </div>
+        @if (completing()) {
+          <form
+            class="sprint-bar__complete"
+            (submit)="$event.preventDefault(); completeSprint()"
+          >
+            @if (progress().open) {
+              <label for="complete-target">
+                Move {{ progress().open }} open
+                {{ progress().open === 1 ? 'task' : 'tasks' }} to
+              </label>
+              <select
+                id="complete-target"
+                (change)="onCompleteTargetSelected($event)"
+              >
+                <option value="">Backlog</option>
+                @for (planned of plannedSprints(); track planned.id) {
+                  <option [value]="planned.id">{{ planned.name }}</option>
+                }
+              </select>
+            } @else {
+              <span>Every task is done.</span>
+            }
+            <span class="sprint-bar__spacer"></span>
+            <tf-button
+              variant="ghost"
+              size="sm"
+              (click)="completing.set(false)"
+            >
+              Cancel
+            </tf-button>
+            <tf-button type="submit" size="sm" [loading]="sprintBusy()">
+              Complete sprint
+            </tf-button>
           </form>
         }
       </section>
+    } @else if (sprints().length && canManage()) {
+      <p class="tf-muted sprint-hint">
+        No active sprint, so the board shows the backlog.
+        <button type="button" class="link" (click)="view.set('backlog')">
+          Plan a sprint
+        </button>
+      </p>
     }
-  </div>
+
+    <div class="board" cdkDropListGroup>
+      @for (status of statuses; track status) {
+        <section
+          class="column"
+          [class]="'column column--' + status.toLowerCase()"
+          [attr.aria-labelledby]="'column-' + status"
+        >
+          <header class="column__header">
+            <span class="column__dot" aria-hidden="true"></span>
+            <h2 [id]="'column-' + status">{{ labels[status] }}</h2>
+            <span class="column__count">{{ columns()[status].length }}</span>
+          </header>
+
+          <ul
+            class="column__list"
+            cdkDropList
+            [cdkDropListData]="status"
+            [cdkDropListDisabled]="!canEdit()"
+            (cdkDropListDropped)="onDrop($event)"
+          >
+            @for (task of columns()[status]; track task.id) {
+              <li cdkDrag [cdkDragData]="task">
+                <tf-task-card
+                  [task]="task"
+                  role="button"
+                  tabindex="0"
+                  [attr.aria-label]="task.key + ': ' + task.title"
+                  (click)="selectedId.set(task.id)"
+                  (keydown.enter)="selectedId.set(task.id)"
+                />
+              </li>
+            } @empty {
+              <li class="column__empty" aria-hidden="true">
+                {{ canEdit() ? 'Drop tasks here' : 'No tasks' }}
+              </li>
+            }
+          </ul>
+
+          @if (status === 'TODO' && canEdit()) {
+            <form
+              class="quick-add"
+              [formGroup]="quickAdd"
+              (ngSubmit)="addTask()"
+            >
+              <label class="visually-hidden" for="quick-add-title">
+                New task title
+              </label>
+              <tf-icon class="quick-add__icon" name="plus" />
+              <input
+                id="quick-add-title"
+                type="text"
+                placeholder="Add a task… (Enter)"
+                autocomplete="off"
+                formControlName="title"
+                [attr.aria-busy]="adding()"
+              />
+            </form>
+          }
+        </section>
+      }
+    </div>
+  }
 }
 
 @if (selected(); as task) {
   <tf-task-panel
     [task]="task"
     [members]="members()"
+    [sprints]="sprints()"
     [canEdit]="canEdit()"
     [canDelete]="canDeleteSelected()"
     [busy]="panelBusy()"

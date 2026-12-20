@@ -50,6 +50,11 @@ export class CreateTaskDto implements CreateTaskRequest {
   @IsOptional()
   @IsUUID()
   assigneeId?: string | null;
+
+  /** null or absent = backlog. */
+  @IsOptional()
+  @IsUUID()
+  sprintId?: string | null;
 }
 
 /** No `status`: changing columns goes through /move so positions stay consistent. */
@@ -75,6 +80,11 @@ export class UpdateTaskDto implements UpdateTaskRequest {
   @IsOptional()
   @IsUUID()
   assigneeId?: string | null;
+
+  /** `null` moves the task to the backlog. */
+  @IsOptional()
+  @IsUUID()
+  sprintId?: string | null;
 }
 
 export class MoveTaskDto implements MoveTaskRequest {

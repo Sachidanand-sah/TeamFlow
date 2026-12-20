@@ -13,7 +13,12 @@ export type BoardEventPayload =
   | { type: 'task.deleted'; taskId: string }
   | { type: 'comment.upserted'; comment: CommentDto }
   | { type: 'comment.deleted'; taskId: string; commentId: string }
-  | { type: 'activity.recorded'; activity: ActivityDto };
+  | { type: 'activity.recorded'; activity: ActivityDto }
+  /**
+   * A sprint was created, edited, started, completed or deleted. Starting or
+   * completing can move many tasks at once, so clients reload sprints and tasks.
+   */
+  | { type: 'sprints.changed' };
 
 export type BoardEvent = BoardEventPayload & {
   projectId: string;

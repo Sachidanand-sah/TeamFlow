@@ -55,6 +55,8 @@ model Workspace {
   activities  Activity[]
   attachments Attachment[]
 
+  sprints Sprint[]
+
   @@map("workspaces")
 }
 
@@ -74,6 +76,7 @@ model Project {
   workspace  Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   tasks      Task[]
   activities Activity[]
+  sprints    Sprint[]
 
   /// Keys are unique per workspace (two teams can both have "WEB").
   /// The index also serves "list projects of workspace W".
@@ -96,6 +99,44 @@ enum TaskPriority {
   URGENT
 }
 
+/// Planned -> Active -> Completed. At most one ACTIVE sprint per project, enforced by
+/// SprintsRepository under a lock on the project row.
+enum SprintStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+}
+
+/// A time-boxed slice of a project's work. Tasks point to it; tasks without a sprint
+/// are the project's backlog.
+model Sprint {
+  id          String       @id @default(uuid()) @db.Uuid
+  /// Denormalised from the project, like tasks, so every query can filter by tenant.
+  workspaceId String       @map("workspace_id") @db.Uuid
+  projectId   String       @map("project_id") @db.Uuid
+  /// Per-project sequence (Sprint 1, 2, ...); allocated under the project lock.
+  number      Int
+  name        String
+  goal        String?
+  status      SprintStatus @default(PLANNED)
+  /// Calendar dates (no time zone): the plan.
+  startDate   DateTime?    @map("start_date") @db.Date
+  endDate     DateTime?    @map("end_date") @db.Date
+  /// Timestamps: what actually happened.
+  startedAt   DateTime?    @map("started_at")
+  completedAt DateTime?    @map("completed_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks     Task[]
+
+  @@unique([projectId, number])
+  @@index([projectId, status])
+  @@map("sprints")
+}
+
 model Task {
   id                   String       @id @default(uuid()) @db.Uuid
   /// Denormalised from the project so every task query can filter by tenant directly.
@@ -107,8 +148,11 @@ model Task {
   description          String?
   status               TaskStatus   @default(TODO)
   priority             TaskPriority @default(MEDIUM)
-  /// Order inside its status column (0 = top). Rewritten for the column on each move.
+  /// Order inside its column (same sprint, same status; 0 = top). Rewritten for the
+  /// column on each move.
   position             Int
+  /// NULL = in the backlog. Deleting a sprint sends its tasks back to the backlog.
+  sprintId             String?      @map("sprint_id") @db.Uuid
   /// The assignee's MEMBERSHIP (not user): when they leave the workspace the
   /// membership row is deleted and Postgres sets this to NULL automatically.
   assigneeMembershipId String?      @map("assignee_membership_id") @db.Uuid
@@ -121,14 +165,16 @@ model Task {
   project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   assignee  Membership? @relation(fields: [assigneeMembershipId], references: [id], onDelete: SetNull)
   reporter  User?       @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  sprint    Sprint?     @relation(fields: [sprintId], references: [id], onDelete: SetNull)
 
   comments    Comment[]
   activities  Activity[]
   attachments Attachment[]
 
   @@unique([projectId, number])
-  /// Serves the board query: one project's tasks, grouped by column, in order.
-  @@index([projectId, status, position])
+  /// Serves the board: one sprint's (or the backlog's) tasks, by column, in order.
+  @@index([projectId, sprintId, status, position])
+  @@index([sprintId])
   @@index([workspaceId])
   @@index([assigneeMembershipId])
   @@map("tasks")

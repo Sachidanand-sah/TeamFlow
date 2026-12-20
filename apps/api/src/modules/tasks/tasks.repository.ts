@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { moveTask, TaskStatus } from '@teamflow/shared';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { lockProject } from '../sprints/sprints.repository';
 
 /** Relations every task response needs (project key for "WEB-12", people's names). */
 const taskInclude = {
@@ -21,6 +22,7 @@ export interface CreateTaskData {
   priority: Prisma.TaskCreateInput['priority'];
   assigneeMembershipId: string | null;
   reporterId: string;
+  sprintId: string | null;
 }
 
 export interface UpdateTaskData {
@@ -28,6 +30,7 @@ export interface UpdateTaskData {
   description?: string | null;
   priority?: Prisma.TaskUpdateInput['priority'];
   assigneeMembershipId?: string | null;
+  sprintId?: string | null;
 }
 
 /**
@@ -79,7 +82,7 @@ export class TasksRepository {
       });
       // max + 1, not count: deletions leave gaps, and count could then reuse a position.
       const { _max } = await tx.task.aggregate({
-        where: { projectId, status: data.status },
+        where: { projectId, sprintId: data.sprintId, status: data.status },
         _max: { position: true },
       });
       const position = (_max.position ?? -1) + 1;
@@ -96,17 +99,44 @@ export class TasksRepository {
     });
   }
 
-  /** Throws Prisma P2025 if the task is not in this project/workspace. */
+  /**
+   * Throws Prisma P2025 if the task is not in this project/workspace.
+   * Changing the sprint puts the task at the bottom of the same status column in the
+   * new sprint, under the project lock so positions can't collide with a move.
+   */
   update(
     workspaceId: string,
     projectId: string,
     taskId: string,
     data: UpdateTaskData,
   ): Promise<TaskWithRelations> {
-    return this.prisma.task.update({
-      where: { id: taskId, workspaceId, projectId },
-      data,
-      include: taskInclude,
+    if (data.sprintId === undefined) {
+      return this.prisma.task.update({
+        where: { id: taskId, workspaceId, projectId },
+        data,
+        include: taskInclude,
+      });
+    }
+    const sprintId = data.sprintId;
+    return this.prisma.$transaction(async (tx) => {
+      await lockProject(tx, workspaceId, projectId);
+      const current = await tx.task.findFirst({
+        where: { id: taskId, workspaceId, projectId },
+        select: { sprintId: true, status: true },
+      });
+      let position: number | undefined;
+      if (current && current.sprintId !== sprintId) {
+        const { _max } = await tx.task.aggregate({
+          where: { projectId, sprintId, status: current.status },
+          _max: { position: true },
+        });
+        position = (_max.position ?? -1) + 1;
+      }
+      return tx.task.update({
+        where: { id: taskId, workspaceId, projectId },
+        data: position === undefined ? data : { ...data, position },
+        include: taskInclude,
+      });
     });
   }
 
@@ -128,25 +158,25 @@ export class TasksRepository {
     index: number,
   ): Promise<TaskWithRelations | null> {
     return this.prisma.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM projects
-        WHERE id = ${projectId}::uuid AND workspace_id = ${workspaceId}::uuid
-        FOR UPDATE`;
-      if (locked.length === 0) {
+      if (!(await lockProject(tx, workspaceId, projectId))) {
         return null;
       }
 
       const moving = await tx.task.findFirst({
         where: { id: taskId, workspaceId, projectId },
-        select: { status: true },
+        select: { status: true, sprintId: true },
       });
       if (!moving) {
         return null;
       }
 
-      // Only the source and target columns can change.
+      // Only the source and target columns of the task's own sprint can change.
       const affected = await tx.task.findMany({
-        where: { projectId, status: { in: [moving.status, status] } },
+        where: {
+          projectId,
+          sprintId: moving.sprintId,
+          status: { in: [moving.status, status] },
+        },
         select: { id: true, status: true, position: true },
       });
       const before = new Map(affected.map((t) => [t.id, t]));

@@ -45,8 +45,10 @@ export interface TaskDto {
   description: string | null;
   status: TaskStatus;
   priority: TaskPriority;
-  /** Order inside its status column, 0 = top. */
+  /** Order inside its column (same sprint and status), 0 = top. */
   position: number;
+  /** null = in the backlog. */
+  sprintId: string | null;
   assignee: TaskPersonDto | null;
   reporter: TaskPersonDto | null;
   /** ISO 8601 timestamps. */
@@ -61,6 +63,8 @@ export interface CreateTaskRequest {
   priority?: TaskPriority;
   /** userId of a workspace member. */
   assigneeId?: string | null;
+  /** A planned or active sprint of the same project; absent/null = backlog. */
+  sprintId?: string | null;
 }
 
 /** Partial update. Status/order change through the move endpoint instead. */
@@ -71,6 +75,8 @@ export interface UpdateTaskRequest {
   priority?: TaskPriority;
   /** userId of a workspace member, or `null` to unassign. */
   assigneeId?: string | null;
+  /** Move to another (not completed) sprint, or `null` for the backlog. */
+  sprintId?: string | null;
 }
 
 /** Put the task in `status` at `index` (0 = top), as after a drag-and-drop. */
@@ -105,6 +111,12 @@ export interface Positioned {
   status: TaskStatus;
   position: number;
 }
+
+/**
+ * Board order is kept per column of ONE sprint (or of the backlog). Callers pass
+ * `moveTask` only the tasks of that sprint, so dropping at index 2 means "third card
+ * in this sprint's column", on the client and in the database alike.
+ */
 
 /**
  * Returns the tasks after moving `taskId` to `status` at `index`, with `position`
