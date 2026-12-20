@@ -71,7 +71,7 @@ export class StorageService implements OnModuleInit {
         );
         this.logger.log(`Created bucket ${this.bucket}`);
       } catch (error) {
-        // Do not block startup when MinIO is down; uploads will fail until it is up.
+        // Do not block startup when storage is down; uploads will fail until it is up.
         // (A refused connection is an AggregateError with an empty message.)
         const reason =
           error instanceof Error ? error.message || error.name : String(error);

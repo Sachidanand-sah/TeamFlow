@@ -44,4 +44,4 @@ malicious, or not what the client claims. The stack includes S3-compatible stora
 - Deleting a whole project or workspace cascades the rows but not the objects yet.
   A periodic orphan sweep (list prefix, compare with DB) is the follow-up.
 - The storage endpoint must be reachable from browsers, and its CORS must allow the
-  web origin (configured in docker-compose for MinIO).
+  web origin (configured in docker-compose; MinIO at the time, RustFS since ADR 0008).
