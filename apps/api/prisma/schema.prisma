@@ -231,6 +231,8 @@ model Activity {
   /// Project feed and task feed, newest first.
   @@index([projectId, createdAt])
   @@index([taskId, createdAt])
+  /// Dashboard: recent activity and completion trend across the user's workspaces.
+  @@index([workspaceId, createdAt])
   @@map("activities")
 }
 
