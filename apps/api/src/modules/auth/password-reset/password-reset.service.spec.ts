@@ -1,4 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PASSWORD_RESET_TTL_MINUTES } from '@teamflow/shared';
 import { Queue } from 'bullmq';
@@ -6,6 +10,7 @@ import { EnvironmentVariables } from '../../../config/env.validation';
 import { PasswordResetToken, User } from '../../../generated/prisma/client';
 import { EmailMessage, MailerService } from '../../../mail/mailer.service';
 import { AUTH_EMAIL_JOBS } from '../../../queue/queue.constants';
+import { QUEUE_CALL_TIMEOUT_MS } from '../../../queue/with-timeout';
 import { UsersService } from '../../users/users.service';
 import { PasswordHasher } from '../password-hasher';
 import { PasswordResetRepository } from './password-reset.repository';
@@ -62,7 +67,7 @@ describe('PasswordResetService', () => {
       redeem: jest.fn().mockResolvedValue(true),
     };
     mailer = { send: jest.fn() };
-    queue = { add: jest.fn() };
+    queue = { add: jest.fn().mockResolvedValue(undefined) };
     const config = {
       get: jest.fn().mockReturnValue('https://app.example.com/'),
     } as unknown as ConfigService<EnvironmentVariables, true>;
@@ -87,6 +92,36 @@ describe('PasswordResetService', () => {
         expect.objectContaining({ removeOnComplete: true }),
       );
       expect(users.findByEmail).not.toHaveBeenCalled();
+    });
+
+    describe('when Redis is down', () => {
+      beforeEach(() => {
+        jest.useFakeTimers();
+        jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      });
+      afterEach(() => {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+      });
+
+      it('answers 503 instead of hanging when the queue never settles', async () => {
+        queue.add.mockReturnValue(new Promise(() => undefined));
+
+        const result = service.requestReset('ann@example.com');
+        jest.advanceTimersByTime(QUEUE_CALL_TIMEOUT_MS);
+
+        await expect(result).rejects.toBeInstanceOf(
+          ServiceUnavailableException,
+        );
+      });
+
+      it('answers 503 when the queue rejects', async () => {
+        queue.add.mockRejectedValue(new Error('Connection is closed.'));
+
+        await expect(
+          service.requestReset('ann@example.com'),
+        ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      });
     });
   });
 
