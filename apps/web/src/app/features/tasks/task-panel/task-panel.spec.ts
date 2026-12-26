@@ -144,6 +144,59 @@ describe('TaskPanel', () => {
 
     expect(title.value).toBe('Typing…');
   });
+
+  describe('when a newer version of the task arrives', () => {
+    const type = (selector: string, value: string) => {
+      const input = field<HTMLInputElement | HTMLTextAreaElement>(selector);
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const receive = (changes: Partial<TaskDto>) => {
+      fixture.componentRef.setInput('task', {
+        ...task,
+        updatedAt: '2026-01-01T00:00:05.000Z',
+        ...changes,
+      });
+      fixture.detectChanges();
+    };
+    const description = () =>
+      field<HTMLTextAreaElement>('#task-description').value;
+
+    it('keeps unsaved edits and updates the untouched fields', () => {
+      render(true);
+      type('#task-description', 'Half-written');
+
+      receive({ position: 1, title: 'Renamed by Bob' });
+
+      expect(description()).toBe('Half-written');
+      expect(field<HTMLInputElement>('#task-title').value).toBe(
+        'Renamed by Bob',
+      );
+    });
+
+    it('follows the server again once the edit has been saved', () => {
+      render(true);
+      type('#task-description', 'Saved text ');
+
+      receive({ description: 'Saved text' });
+      receive({
+        description: 'Changed by Bob',
+        updatedAt: '2026-01-01T00:00:09.000Z',
+      });
+
+      expect(description()).toBe('Changed by Bob');
+    });
+
+    it('discards edits when a different task is shown', () => {
+      render(true);
+      type('#task-description', 'For the first task');
+
+      receive({ id: 't-2', description: 'Second task' });
+
+      expect(description()).toBe('Second task');
+    });
+  });
+
   describe('sprint select', () => {
     const sprint = (id: string, status: SprintDto['status']): SprintDto => ({
       id,

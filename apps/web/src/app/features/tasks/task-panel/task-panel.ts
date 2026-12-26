@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  FormControl,
   NonNullableFormBuilder,
   ReactiveFormsModule,
   Validators,
@@ -109,16 +110,12 @@ export class TaskPanel {
     () => `${this.task().id}@${this.task().updatedAt}`,
   );
 
+  private shownTaskId: string | null = null;
+
   constructor() {
     effect(() => {
       this.taskVersion();
-      const task = untracked(this.task);
-      this.form.reset({
-        title: task.title,
-        description: task.description ?? '',
-        priority: task.priority,
-        assigneeId: task.assignee?.userId ?? '',
-      });
+      this.showTask(untracked(this.task));
       if (this.canEdit()) {
         this.form.enable({ emitEvent: false });
       } else {
@@ -128,6 +125,46 @@ export class TaskPanel {
 
     // Move focus into the dialog when it opens, for keyboard users.
     effect(() => this.titleInput()?.nativeElement.focus());
+  }
+
+  /**
+   * A different task replaces the whole form. A newer version of the SAME task only
+   * updates fields the user has not edited.
+   * WHY: `updatedAt` also changes when a teammate drags a neighbouring card (the
+   * column is renumbered) or when the user changes the status here. Resetting then
+   * would silently erase a half-written description.
+   */
+  private showTask(task: TaskDto): void {
+    const server = {
+      title: task.title,
+      description: task.description ?? '',
+      priority: task.priority,
+      assigneeId: task.assignee?.userId ?? '',
+    };
+    if (task.id !== this.shownTaskId) {
+      this.shownTaskId = task.id;
+      this.form.reset(server);
+      return;
+    }
+    const { title, description, priority, assigneeId } = this.form.controls;
+    this.syncUnlessEdited(title, server.title);
+    this.syncUnlessEdited(description, server.description);
+    this.syncUnlessEdited(priority, server.priority);
+    this.syncUnlessEdited(assigneeId, server.assigneeId);
+  }
+
+  /**
+   * Takes the server's value unless the control holds a different, unsaved edit.
+   * Compared trimmed because the API trims text: right after a save the two match,
+   * and the control becomes pristine again.
+   */
+  private syncUnlessEdited<T extends string>(
+    control: FormControl<T>,
+    serverValue: T,
+  ): void {
+    if (control.pristine || control.value.trim() === serverValue) {
+      control.reset(serverValue);
+    }
   }
 
   protected titleError(): string | null {

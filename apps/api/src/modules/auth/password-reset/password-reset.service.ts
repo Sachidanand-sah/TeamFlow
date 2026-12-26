@@ -1,5 +1,10 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   PASSWORD_RESET_TTL_MINUTES,
@@ -15,6 +20,10 @@ import {
   AUTH_EMAIL_QUEUE,
   PasswordResetRequestedJob,
 } from '../../../queue/queue.constants';
+import {
+  QUEUE_CALL_TIMEOUT_MS,
+  withTimeout,
+} from '../../../queue/with-timeout';
 import { UsersService } from '../../users/users.service';
 import { PasswordHasher } from '../password-hasher';
 import { PasswordResetRepository } from './password-reset.repository';
@@ -33,6 +42,7 @@ export const RESET_EMAIL_COOLDOWN_MS = MINUTE_MS;
  */
 @Injectable()
 export class PasswordResetService {
+  private readonly logger = new Logger(PasswordResetService.name);
   private readonly appUrl: string;
 
   constructor(
@@ -54,14 +64,31 @@ export class PasswordResetService {
    * WHY no user lookup here: "does this account exist?" is answered in the worker,
    * so this request does the same work, in the same time, for every address.
    * Otherwise the response time alone would reveal who has an account.
+   *
+   * WHY the timeout and 503: while Redis is down `queue.add()` never settles, so the
+   * request would hang. Unlike notifications, failing must be visible: the user is
+   * waiting for this email. The answer is the same for every address.
    */
   async requestReset(email: string): Promise<void> {
     const job: PasswordResetRequestedJob = { email };
-    await this.queue.add(AUTH_EMAIL_JOBS.passwordReset, job, {
-      // The job holds an email address: don't keep it in Redis longer than needed.
-      removeOnComplete: true,
-      removeOnFail: 100,
-    });
+    try {
+      await withTimeout(
+        this.queue.add(AUTH_EMAIL_JOBS.passwordReset, job, {
+          // The job holds an email address: don't keep it in Redis longer than needed.
+          removeOnComplete: true,
+          removeOnFail: 100,
+        }),
+        QUEUE_CALL_TIMEOUT_MS,
+        'queue.add',
+      );
+    } catch (error) {
+      this.logger.error(
+        `Could not queue a password reset: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      throw new ServiceUnavailableException(
+        'Password reset is temporarily unavailable. Please try again later.',
+      );
+    }
   }
 
   /**

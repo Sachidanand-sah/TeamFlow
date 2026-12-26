@@ -59,8 +59,8 @@ the browser's vault, never to `localStorage` or our API.
 ## Consequences
 
 - Password reset depends on email delivery (Mailpit locally, Brevo in production).
-  If Redis is down, `forgot-password` fails with a 5xx instead of silently dropping
-  the request.
+  If Redis is down, `forgot-password` answers 503 after 3 seconds instead of hanging
+  or silently dropping the request.
 - The per-account cooldown means a second click within a minute sends nothing; the
   UI says "try again in a minute".
 - Resetting signs the user out everywhere. Access tokens already issued stay valid
